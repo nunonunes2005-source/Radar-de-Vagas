@@ -37,9 +37,19 @@ def cmd_executar(args, cfg):
     if args.so_json:
         cfg["pesquisa"]["fontes"] = {}
         cfg["pesquisa"]["rss"] = []
+    if args.silencioso:
+        # os avisos das fontes podem conter URLs privados (ex.: feeds RSS com token)
+        logging.getLogger("radar").setLevel(logging.ERROR)
     r = executar(cfg, enviar_email=not args.sem_email)
+    if args.silencioso:
+        print(f"Analisadas {r['recolhidas']} · novas {len(r['novas'])} · "
+              f"republicadas {len(r['republicadas'])} · avaliadas pelo Claude {r['avaliadas_ia']}"
+              + (" · fontes com erro: " + ", ".join(
+                  n if ":" not in n else n.split(":")[0] for n in r["erros"]) if r["erros"] else ""))
+        return
     print(f"\nAnalisadas {r['recolhidas']} · novas com match {len(r['novas'])} · "
-          f"republicadas {len(r['republicadas'])} · já candidatado {len(r['ja_candidatado'])}")
+          f"republicadas {len(r['republicadas'])} · já candidatado {len(r['ja_candidatado'])}"
+          + (f" · avaliadas pelo Claude {r['avaliadas_ia']}" if r["avaliadas_ia"] else ""))
     for v in r["novas"][:15]:
         print(f"  {v['match']:>3}%  #{v['id']:<5} {v['titulo'][:55]:<55} {v['empresa'][:25]:<25} "
               f"{ROTULO_MODELO[v['modelo']]}")
@@ -154,6 +164,8 @@ def main(argv=None):
     s.add_argument("--json", action="append", default=[], help="ficheiro JSON extra com vagas")
     s.add_argument("--so-json", action="store_true", help="usar só os ficheiros JSON (offline)")
     s.add_argument("--sem-email", action="store_true")
+    s.add_argument("--silencioso", action="store_true",
+                   help="mostra só totais (para registos públicos, ex.: GitHub Actions)")
     s.set_defaults(f=cmd_executar)
 
     s = sub.add_parser("vagas", help="lista vagas")

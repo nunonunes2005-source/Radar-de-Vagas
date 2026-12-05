@@ -32,6 +32,8 @@ PADRAO = {
     "relatorio": {"pasta": "relatorios", "maximo_vagas": 50,
                   "email": {"ativo": False}},
     "dados": {"base_dados": "radar.db"},
+    "ia": {"ativo": False, "cv": "cv.md", "modelo": "claude-opus-5-5", "esforco": "medium",
+           "minimo_regras": 40, "maximo_por_execucao": 40},
 }
 
 

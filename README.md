@@ -57,6 +57,27 @@ Linux/macOS (`crontab -e`):
 
 Windows: Agendador de Tarefas → ação `C:\caminho\radar-vagas\.venv\Scripts\python.exe -m radar executar`, "Iniciar em" a pasta do projeto.
 
+### Agendar no GitHub Actions (sem o computador ligado)
+
+O workflow `.github/workflows/radar-diario.yml` corre o radar todos os dias às 08:00 UTC (08:00 em Lisboa no inverno, 09:00 no verão) e envia o relatório por e-mail. Também o podes correr à mão em **Actions → Radar diário → Run workflow**.
+
+Em **Settings → Secrets and variables → Actions → New repository secret**, cria:
+
+| Segredo | Conteúdo |
+|---|---|
+| `RADAR_CONFIG` | O conteúdo completo do teu `config.yaml`, com `relatorio.email.ativo: true` |
+| `RADAR_SMTP_SENHA` | A senha SMTP (no Gmail, uma *app password*) |
+| `RADAR_CV` | O teu CV em texto (só se usares a IA) |
+| `ANTHROPIC_API_KEY` | Chave da API do Claude (só se usares a IA) |
+
+Como o repositório é **público**, o workflow tem cuidados extra:
+* a configuração e o CV vêm de segredos, nunca do repositório;
+* os registos só mostram totais (`--silencioso`), sem títulos de vagas nem candidaturas;
+* a base de dados fica na cache do Actions, não no repositório;
+* o relatório não é publicado como artefacto (ativa com a variável `RADAR_ARTEFACTO=true` só se tornares o repositório privado).
+
+**Limitação:** a base de dados do Actions é separada da do teu computador. O Actions descobre vagas e deteta republicações, mas não sabe a que vagas te candidataste localmente, por isso o aviso "já candidatado" só funciona quando corres o radar no teu computador. A cache do Actions apaga-se se o workflow não correr durante 7 dias.
+
 ## Como é calculado o match (0–100)
 
 | Critério | Pontos |
@@ -68,6 +89,17 @@ Windows: Agendador de Tarefas → ação `C:\caminho\radar-vagas\.venv\Scripts\p
 | Localização aceite (ou remoto global) | 10 |
 
 Títulos com termos de `excluir` (ex.: júnior, estágio) são ignorados. Só vão para o relatório as vagas com match ≥ `match_minimo`.
+
+### Match com o Claude (opcional)
+
+As regras acima são rápidas e gratuitas, mas não "leem" a vaga. Se ativares a IA, o Claude compara cada vaga nova com o teu CV, como um recrutador faria na triagem, e devolve uma nota, um resumo, pontos fortes e lacunas. A nota da IA passa a ser o match principal; a das regras continua visível na página da vaga.
+
+1. `pip install anthropic` (já está no `requirements.txt`).
+2. Credenciais: `ant auth login` (ou define a variável `ANTHROPIC_API_KEY`). Se o Claude Code avisar que o teu `/login` expirou, corre `/login` antes de continuar.
+3. Escreve o teu CV em texto ou Markdown num ficheiro `cv.md` ao lado do `config.yaml` (fica fora do Git).
+4. No `config.yaml`, em `ia:`, põe `ativo: true`.
+
+Para controlar o custo, só são avaliadas vagas **novas** com nota por regras ≥ `ia.minimo_regras`, até `ia.maximo_por_execucao` por dia; o CV vai em cache entre pedidos. Se a API falhar, o radar continua só com as regras.
 
 ## Fontes
 

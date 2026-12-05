@@ -64,6 +64,7 @@
       <a class="tit" href="{{ url_for('vaga', vid=v.id) }}">{{ v.titulo }}</a>
       {% if v.republicada_em %} <span class="selo">Republicada</span>{% endif %}
       {% if v.candidatada_em %} <span class="selo lar">Já candidatado</span>{% endif %}
+      {% if v.ia_resumo %}<div class="ia">✦ {{ v.ia_resumo }}</div>{% endif %}
       <div class="mono">{{ json.loads(v.motivos)|join(' · ') }}</div>
     </td>
     <td>{{ v.empresa or '—' }}</td>

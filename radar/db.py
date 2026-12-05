@@ -67,12 +67,33 @@ def agora() -> str:
     return datetime.now().isoformat(timespec="seconds")
 
 
+# Colunas acrescentadas depois da 1.ª versão (migração automática)
+COLUNAS_NOVAS = {
+    "match_regras": "INTEGER",
+    "ia_resumo": "TEXT",
+    "ia_detalhes": "TEXT",
+}
+
+
 def ligar(caminho: str) -> sqlite3.Connection:
     con = sqlite3.connect(caminho)
     con.row_factory = sqlite3.Row
     con.execute("PRAGMA foreign_keys = ON")
     con.executescript(ESQUEMA)
+    existentes = {r["name"] for r in con.execute("PRAGMA table_info(vagas)")}
+    for nome, tipo in COLUNAS_NOVAS.items():
+        if nome not in existentes:
+            con.execute(f"ALTER TABLE vagas ADD COLUMN {nome} {tipo}")
     return con
+
+
+def guardar_ia(con, vid: int, avaliacao: dict) -> None:
+    """Guarda a avaliação do Claude; a nota da IA passa a ser o match principal."""
+    detalhes = {"pontos_fortes": avaliacao.get("pontos_fortes", []),
+                "lacunas": avaliacao.get("lacunas", [])}
+    con.execute("""UPDATE vagas SET match=?, ia_resumo=?, ia_detalhes=? WHERE id=?""",
+                (avaliacao["match"], avaliacao.get("resumo", ""),
+                 json.dumps(detalhes, ensure_ascii=False), vid))
 
 
 # --------------------------------------------------------------------------- #
@@ -101,12 +122,12 @@ def registar_vaga(con, v: dict, match: int, motivos: list[str], modelo: str,
     if linha is None:
         cur = con.execute(
             """INSERT INTO vagas (impressao, titulo, empresa, local, modelo, url, fonte,
-               descricao, tags, publicada_em, primeira_vez, ultima_vez, match, motivos,
-               atualizada_em) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+               descricao, tags, publicada_em, primeira_vez, ultima_vez, match, match_regras,
+               motivos, atualizada_em) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (impressao, v["titulo"], v.get("empresa", ""), v.get("local", ""), modelo,
              v["url"], v["fonte"], v.get("descricao", "")[:20000],
              json.dumps(v.get("tags") or [], ensure_ascii=False), v.get("publicada_em"),
-             hoje, hoje, match, json.dumps(motivos, ensure_ascii=False), ts))
+             hoje, hoje, match, match, json.dumps(motivos, ensure_ascii=False), ts))
         vid = cur.lastrowid
         con.execute("INSERT OR IGNORE INTO referencias VALUES (?,?,?,?)",
                     (v["fonte"], v["id_externo"], vid, v["url"]))
@@ -124,11 +145,12 @@ def registar_vaga(con, v: dict, match: int, motivos: list[str], modelo: str,
         estado = "republicada"
 
     con.execute(
-        """UPDATE vagas SET ultima_vez=?, vezes_vista=vezes_vista+?, match=?, motivos=?,
+        """UPDATE vagas SET ultima_vez=?, vezes_vista=vezes_vista+?,
+           match=CASE WHEN ia_resumo IS NULL THEN ? ELSE match END, match_regras=?, motivos=?,
            publicada_em=COALESCE(?, publicada_em),
            republicada_em=CASE WHEN ?='republicada' THEN ? ELSE republicada_em END
            WHERE id=?""",
-        (hoje, 0 if linha["ultima_vez"] == hoje else 1, match,
+        (hoje, 0 if linha["ultima_vez"] == hoje else 1, match, match,
          json.dumps(motivos, ensure_ascii=False), nova_data, estado, hoje, vid))
     con.execute("INSERT OR IGNORE INTO referencias VALUES (?,?,?,?)",
                 (v["fonte"], v["id_externo"], vid, v["url"]))

@@ -1,0 +1,80 @@
+name: Radar diário
+
+on:
+  schedule:
+    # 08:00 UTC = 08:00 em Lisboa no inverno, 09:00 no verão.
+    # O GitHub pode atrasar execuções agendadas alguns minutos.
+    - cron: "0 8 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: radar-diario
+  cancel-in-progress: false
+
+jobs:
+  radar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Instalar dependências
+        run: pip install -r requirements.txt
+
+      - name: Preparar configuração e CV
+        env:
+          RADAR_CONFIG: ${{ secrets.RADAR_CONFIG }}
+          RADAR_CV: ${{ secrets.RADAR_CV }}
+        run: |
+          if [ -n "$RADAR_CONFIG" ]; then
+            printf '%s\n' "$RADAR_CONFIG" > config.yaml
+          else
+            echo "::warning::Segredo RADAR_CONFIG não definido; a usar config.exemplo.yaml"
+            cp config.exemplo.yaml config.yaml
+          fi
+          if [ -n "$RADAR_CV" ]; then
+            printf '%s\n' "$RADAR_CV" > cv.md
+          fi
+
+      # A base de dados vive na cache do Actions (não no repositório, que é público),
+      # para o radar se lembrar das vagas já vistas e detetar republicações.
+      - name: Recuperar base de dados
+        uses: actions/cache/restore@v4
+        with:
+          path: radar.db
+          key: radar-db-${{ github.run_id }}
+          restore-keys: radar-db-
+
+      - name: Executar radar
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          RADAR_SMTP_SENHA: ${{ secrets.RADAR_SMTP_SENHA }}
+        # --silencioso: os registos de um repositório público são públicos,
+        # por isso só se mostram totais (sem títulos nem candidaturas).
+        run: python -m radar executar --silencioso
+
+      - name: Guardar base de dados
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: radar.db
+          key: radar-db-${{ github.run_id }}
+
+      # Desligado por omissão: num repositório público os artefactos podem ser
+      # descarregados por qualquer pessoa com conta GitHub. Ativa com a variável
+      # de repositório RADAR_ARTEFACTO=true se o repositório for privado.
+      - name: Publicar relatório como artefacto
+        if: vars.RADAR_ARTEFACTO == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatorio-radar
+          path: relatorios/*.html
+          retention-days: 14

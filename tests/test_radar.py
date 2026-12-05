@@ -106,3 +106,43 @@ def test_dashboard_responde(cfg):
         assert cli.get(url).status_code == 200, url
     r = cli.post("/vaga/1/etapa", data={"etapa": "a_candidatar"})
     assert r.status_code == 302
+
+
+class _AvaliadorFalso:
+    desligado = False
+
+    def __init__(self):
+        self.chamadas = []
+
+    def avaliar(self, vaga):
+        self.chamadas.append(vaga["titulo"])
+        return {"match": 88, "resumo": "Bom encaixe.", "pontos_fortes": ["Figma"],
+                "lacunas": ["Alemão"]}
+
+
+def test_ia_avalia_so_vagas_novas_acima_do_minimo(cfg, monkeypatch):
+    from radar import ia
+    from radar.radar import executar
+    falso = _AvaliadorFalso()
+    monkeypatch.setattr(ia, "criar", lambda _cfg: falso)
+    cfg["ia"]["minimo_regras"] = 60
+    r = executar(cfg, enviar_email=False)
+    assert r["avaliadas_ia"] == len(falso.chamadas) >= 1
+    con = db.ligar(cfg["dados"]["base_dados"])
+    v = con.execute("SELECT * FROM vagas WHERE empresa='Nébula Pay'").fetchone()
+    assert v["match"] == 88 and v["ia_resumo"] == "Bom encaixe." and v["match_regras"] is not None
+    # segunda execução: vagas já vistas não voltam a ser avaliadas e a nota da IA mantém-se
+    falso.chamadas.clear()
+    executar(cfg, enviar_email=False)
+    assert falso.chamadas == []
+    assert con.execute("SELECT match FROM vagas WHERE id=?", (v["id"],)).fetchone()[0] == 88
+    from radar.web.app import criar_app
+    pagina = criar_app(cfg).test_client().get(f"/vaga/{v['id']}").get_data(as_text=True)
+    assert "Avaliação do Claude" in pagina and "Alemão" in pagina
+
+
+def test_ia_desligada_sem_cv(cfg):
+    from radar import ia
+    cfg["ia"]["ativo"] = True
+    cfg["ia"]["cv"] = "nao-existe.md"
+    assert ia.criar(cfg) is None

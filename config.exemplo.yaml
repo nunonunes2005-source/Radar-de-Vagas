@@ -56,3 +56,14 @@ relatorio:
 
 dados:
   base_dados: radar.db
+
+# Avaliação do match com o Claude (opcional). Precisa de credenciais da API:
+#   ant auth login        (ou define a variável ANTHROPIC_API_KEY)
+# e de um ficheiro com o teu CV em texto/Markdown.
+ia:
+  ativo: false
+  cv: cv.md                  # caminho relativo a este ficheiro
+  modelo: claude-opus-5-5
+  esforco: medium            # low | medium | high
+  minimo_regras: 40          # só avalia vagas com nota por regras >= a isto
+  maximo_por_execucao: 40    # limite de vagas avaliadas por dia (controla o custo)
