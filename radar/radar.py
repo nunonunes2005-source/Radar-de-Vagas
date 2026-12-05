@@ -173,8 +173,10 @@ def gerar_markdown(cfg: dict, r: dict, limite_chars: int = 60000) -> str:
     tabela("Novas oportunidades", r["novas"])
     tabela("Republicadas", r["republicadas"])
     if r["erros"]:
-        linhas.append("Fontes com erro: " + ", ".join(
-            n if ":" not in n else n.split(":")[0] for n in r["erros"]))
+        # fontes públicas mostram o motivo; RSS/JSON podem ter URLs privados
+        linhas.append("Fontes com erro: " + "; ".join(
+            f"{n} ({_md(e[:80])})" if ":" not in n else n.split(":")[0]
+            for n, e in r["erros"].items()))
     texto = "\n".join(linhas)
     if len(texto) > limite_chars:  # limite de tamanho das issues do GitHub
         texto = texto[:limite_chars].rsplit("\n", 1)[0] + "\n\n_(relatório cortado)_"
