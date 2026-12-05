@@ -146,3 +146,17 @@ def test_ia_desligada_sem_cv(cfg):
     cfg["ia"]["ativo"] = True
     cfg["ia"]["cv"] = "nao-existe.md"
     assert ia.criar(cfg) is None
+
+
+def test_relatorio_markdown_para_issue(cfg):
+    from radar.radar import executar
+    r = executar(cfg, enviar_email=False)
+    md = (Path(cfg["relatorio"]["pasta"]) / "ultimo.md").read_text(encoding="utf-8")
+    assert "### Novas oportunidades" in md and "Nébula Pay" in md
+    assert md.count("\n| ") >= len(r["novas"]) + 1
+
+
+def test_config_actions_valido():
+    raiz = Path(__file__).resolve().parent.parent
+    cfg = config.carregar(raiz / "config.actions.yaml")
+    assert cfg["relatorio"]["email"]["ativo"] is False and cfg["ia"]["ativo"] is False
