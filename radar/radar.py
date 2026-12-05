@@ -138,11 +138,50 @@ f" · {r['avaliadas_ia']} avaliadas pelo Claude" if r.get('avaliadas_ia') else "
 </body></html>"""
 
 
+def _md(texto: str) -> str:
+    """Escapa texto para uma célula de tabela Markdown."""
+    return (texto or "—").replace("|", "\\|").replace("\n", " ").strip()
+
+
+def gerar_markdown(cfg: dict, r: dict, limite_chars: int = 60000) -> str:
+    """Relatório em Markdown (usado nas issues do GitHub)."""
+    maximo = cfg["relatorio"]["maximo_vagas"]
+    linhas = [f"**{len(r['novas'])}** novas com match · **{len(r['republicadas'])}** republicadas · "
+              f"**{r['recolhidas']}** analisadas", ""]
+
+    def tabela(titulo, vagas):
+        linhas.extend([f"### {titulo}", ""])
+        if not vagas:
+            linhas.extend(["_Nada por aqui hoje._", ""])
+            return
+        linhas.extend(["| Match | Vaga | Empresa | Modelo | Local | Porquê |",
+                       "|---:|---|---|---|---|---|"])
+        for v in vagas[:maximo]:
+            porque = v.get("ia_resumo") or ", ".join(json.loads(v["motivos"]))
+            url = v["url"].replace(")", "%29").replace(" ", "%20")
+            linhas.append(f"| {v['match']}% | [{_md(v['titulo'])}]({url}) | {_md(v['empresa'])} | "
+                          f"{ROTULO_MODELO.get(v['modelo'], '—')} | {_md(v['local'])} | {_md(porque)} |")
+        if len(vagas) > maximo:
+            linhas.append(f"\n_+ {len(vagas) - maximo} vagas no dashboard._")
+        linhas.append("")
+
+    tabela("Novas oportunidades", r["novas"])
+    tabela("Republicadas", r["republicadas"])
+    if r["erros"]:
+        linhas.append("Fontes com erro: " + ", ".join(
+            n if ":" not in n else n.split(":")[0] for n in r["erros"]))
+    texto = "\n".join(linhas)
+    if len(texto) > limite_chars:  # limite de tamanho das issues do GitHub
+        texto = texto[:limite_chars].rsplit("\n", 1)[0] + "\n\n_(relatório cortado)_"
+    return texto
+
+
 def escrever_relatorio(cfg: dict, r: dict) -> Path:
     pasta = Path(cfg["relatorio"]["pasta"])
     pasta.mkdir(parents=True, exist_ok=True)
     caminho = pasta / f"radar-{datetime.now():%Y-%m-%d_%H%M}.html"
     caminho.write_text(gerar_html(cfg, r), encoding="utf-8")
+    (pasta / "ultimo.md").write_text(gerar_markdown(cfg, r), encoding="utf-8")
     return caminho
 
 

@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  issues: write   # o relatório diário é publicado como issue
 
 concurrency:
   group: radar-diario
@@ -29,23 +30,26 @@ jobs:
       - name: Instalar dependências
         run: pip install -r requirements.txt
 
-      - name: Preparar configuração e CV
+      # Usa, por esta ordem: o segredo RADAR_CONFIG (se existir),
+      # o ficheiro config.actions.yaml do repositório, ou o exemplo.
+      - name: Preparar configuração
         env:
           RADAR_CONFIG: ${{ secrets.RADAR_CONFIG }}
           RADAR_CV: ${{ secrets.RADAR_CV }}
         run: |
           if [ -n "$RADAR_CONFIG" ]; then
             printf '%s\n' "$RADAR_CONFIG" > config.yaml
+          elif [ -f config.actions.yaml ]; then
+            cp config.actions.yaml config.yaml
           else
-            echo "::warning::Segredo RADAR_CONFIG não definido; a usar config.exemplo.yaml"
             cp config.exemplo.yaml config.yaml
           fi
           if [ -n "$RADAR_CV" ]; then
             printf '%s\n' "$RADAR_CV" > cv.md
           fi
 
-      # A base de dados vive na cache do Actions (não no repositório, que é público),
-      # para o radar se lembrar das vagas já vistas e detetar republicações.
+      # A base de dados vive na cache do Actions, para o radar se lembrar
+      # das vagas já vistas e detetar republicações.
       - name: Recuperar base de dados
         uses: actions/cache/restore@v4
         with:
@@ -57,8 +61,6 @@ jobs:
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           RADAR_SMTP_SENHA: ${{ secrets.RADAR_SMTP_SENHA }}
-        # --silencioso: os registos de um repositório público são públicos,
-        # por isso só se mostram totais (sem títulos nem candidaturas).
         run: python -m radar executar --silencioso
 
       - name: Guardar base de dados
@@ -68,10 +70,27 @@ jobs:
           path: radar.db
           key: radar-db-${{ github.run_id }}
 
+      # Fecha a issue do dia anterior e abre uma nova com o relatório.
+      # A menção ao dono do repositório garante a notificação por e-mail.
+      - name: Publicar relatório como issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DONO: ${{ github.repository_owner }}
+        run: |
+          gh label create radar --color FF6B00 --description "Relatório diário do Radar de Vagas" --force
+          for n in $(gh issue list --label radar --state open --json number --jq '.[].number'); do
+            gh issue close "$n" --reason completed
+          done
+          {
+            echo "@$DONO, aqui está o radar de hoje."
+            echo
+            cat relatorios/ultimo.md
+          } > corpo.md
+          gh issue create --title "Radar de Vagas — $(date -u +%d/%m/%Y)" --label radar --body-file corpo.md
+
       # Desligado por omissão: num repositório público os artefactos podem ser
-      # descarregados por qualquer pessoa com conta GitHub. Ativa com a variável
-      # de repositório RADAR_ARTEFACTO=true se o repositório for privado.
-      - name: Publicar relatório como artefacto
+      # descarregados por qualquer pessoa com conta GitHub.
+      - name: Publicar relatório HTML como artefacto
         if: vars.RADAR_ARTEFACTO == 'true'
         uses: actions/upload-artifact@v4
         with:

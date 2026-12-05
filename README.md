@@ -59,24 +59,20 @@ Windows: Agendador de Tarefas → ação `C:\caminho\radar-vagas\.venv\Scripts\p
 
 ### Agendar no GitHub Actions (sem o computador ligado)
 
-O workflow `.github/workflows/radar-diario.yml` corre o radar todos os dias às 08:00 UTC (08:00 em Lisboa no inverno, 09:00 no verão) e envia o relatório por e-mail. Também o podes correr à mão em **Actions → Radar diário → Run workflow**.
+O workflow `.github/workflows/radar-diario.yml` corre o radar todos os dias às 08:00 UTC (08:00 em Lisboa no inverno, 09:00 no verão). Também o podes correr à mão em **Actions → Radar diário → Run workflow**.
 
-Em **Settings → Secrets and variables → Actions → New repository secret**, cria:
+**Não precisa de segredos.** O relatório é publicado como uma *issue* do repositório, com a etiqueta `radar`. O GitHub avisa-te por e-mail e na app, e a issue do dia anterior é fechada automaticamente.
 
-| Segredo | Conteúdo |
-|---|---|
-| `RADAR_CONFIG` | O conteúdo completo do teu `config.yaml`, com `relatorio.email.ativo: true` |
-| `RADAR_SMTP_SENHA` | A senha SMTP (no Gmail, uma *app password*) |
-| `RADAR_CV` | O teu CV em texto (só se usares a IA) |
-| `ANTHROPIC_API_KEY` | Chave da API do Claude (só se usares a IA) |
+Para ajustar o perfil usado no Actions, edita `config.actions.yaml` diretamente no GitHub: abre o ficheiro, carrega no lápis ✏️ (*Edit this file*) e depois em **Commit changes**.
 
-Como o repositório é **público**, o workflow tem cuidados extra:
-* a configuração e o CV vêm de segredos, nunca do repositório;
-* os registos só mostram totais (`--silencioso`), sem títulos de vagas nem candidaturas;
-* a base de dados fica na cache do Actions, não no repositório;
-* o relatório não é publicado como artefacto (ativa com a variável `RADAR_ARTEFACTO=true` só se tornares o repositório privado).
+Como o repositório é **público**:
+* o `config.actions.yaml` e as issues com o relatório são públicos: não ponhas lá e-mail, telefone nem morada;
+* os registos do Actions só mostram totais (`--silencioso`);
+* a base de dados fica na cache do Actions, não no repositório.
 
-**Limitação:** a base de dados do Actions é separada da do teu computador. O Actions descobre vagas e deteta republicações, mas não sabe a que vagas te candidataste localmente, por isso o aviso "já candidatado" só funciona quando corres o radar no teu computador. A cache do Actions apaga-se se o workflow não correr durante 7 dias.
+**Opcional (segredos):** se um dia quiseres o relatório por SMTP ou a avaliação com o Claude no Actions, cria em *Settings → Secrets and variables → Actions* os segredos `RADAR_CONFIG` (substitui o `config.actions.yaml`), `RADAR_SMTP_SENHA`, `RADAR_CV` e `ANTHROPIC_API_KEY`.
+
+**Limitação:** a base de dados do Actions é separada da do teu computador. O Actions descobre vagas e deteta republicações, mas não sabe a que vagas te candidataste localmente. A cache do Actions apaga-se se o workflow não correr durante 7 dias.
 
 ## Como é calculado o match (0–100)
 
