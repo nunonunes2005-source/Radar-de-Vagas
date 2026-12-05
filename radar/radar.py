@@ -88,18 +88,18 @@ def executar(cfg: dict, enviar_email: bool = True) -> dict:
 def _linhas_html(vagas: list[dict], maximo: int) -> str:
     if not vagas:
         return '<p class="vazio">Nada por aqui hoje.</p>'
-    out = ["<table><tr><th>Match</th><th>Vaga</th><th>Empresa</th><th>Modelo</th>"
-           "<th>Local</th><th>Fonte</th><th>Porquê</th></tr>"]
+    out = ['<div class="caixa"><table><tr><th>Match</th><th>Vaga</th><th>Empresa</th><th>Modelo</th>'
+           '<th>Local</th><th>Fonte</th><th>Porquê</th></tr>']
     for v in vagas[:maximo]:
         motivos = v.get("ia_resumo") or ", ".join(json.loads(v["motivos"]))
         out.append(
-            f'<tr><td class="m">{v["match"]}%</td>'
+            f'<tr><td class="m"><span class="{"alto" if v["match"] >= 70 else ""}">{v["match"]}%</span></td>'
             f'<td><a href="{escape(v["url"])}">{escape(v["titulo"])}</a>'
             f'<div class="id">#{v["id"]}</div></td>'
             f'<td>{escape(v["empresa"])}</td><td>{ROTULO_MODELO.get(v["modelo"], "—")}</td>'
             f'<td>{escape(v["local"] or "—")}</td><td>{escape(v["fonte"])}</td>'
             f'<td class="mot">{escape(motivos)}</td></tr>')
-    out.append("</table>")
+    out.append("</table></div>")
     if len(vagas) > maximo:
         out.append(f'<p class="vazio">+ {len(vagas) - maximo} vagas no dashboard.</p>')
     return "\n".join(out)
@@ -114,15 +114,31 @@ def gerar_html(cfg: dict, r: dict) -> str:
     erros = "".join(f"<li>{escape(k)}: {escape(v)}</li>" for k, v in r["erros"].items())
     return f"""<!DOCTYPE html><html lang="pt"><head><meta charset="utf-8">
 <title>Radar de Vagas — {hoje}</title><style>
-body{{font-family:Inter,Helvetica,Arial,sans-serif;max-width:1100px;margin:32px auto;padding:0 16px;color:#111}}
-h1{{font-size:34px;letter-spacing:-1px;margin:0}} h1 span{{border-bottom:6px solid #ff6b00}}
-h2{{margin-top:36px;border-top:2px solid #111;padding-top:12px}}
-.kpis{{display:flex;gap:12px;margin:20px 0}} .kpis div{{border:1px solid #111;padding:12px 16px;flex:1}}
-.kpis b{{display:block;font-size:30px}} .kpis div:first-child{{background:#ff6b00}}
+body{{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;max-width:1100px;
+margin:0 auto;padding:32px 16px 48px;color:#16161a;background:#f4f4f6;-webkit-font-smoothing:antialiased}}
+h1{{font-size:38px;font-weight:800;letter-spacing:-1.4px;margin:0}}
+h1 span{{background:linear-gradient(90deg,#ff6b00,#ff8a3d);-webkit-background-clip:text;background-clip:text;color:transparent}}
+h1+p{{color:#6b6b76;margin:6px 0 0}}
+h2{{font-size:22px;font-weight:750;letter-spacing:-.4px;margin:36px 0 12px}}
+.kpis{{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:24px 0}}
+.kpis div{{background:#fff;border:1px solid rgba(17,17,26,.08);border-radius:18px;padding:16px 18px;
+color:#6b6b76;font-size:13px;font-weight:600;box-shadow:0 1px 2px rgba(17,17,26,.04),0 8px 24px rgba(17,17,26,.06)}}
+.kpis b{{display:block;font-size:34px;font-weight:800;letter-spacing:-1px;color:#16161a;margin-top:6px}}
+.kpis div:first-child{{background:linear-gradient(135deg,#ff6b00,#ff8a3d);color:rgba(255,255,255,.9);border-color:transparent;
+box-shadow:0 10px 30px rgba(255,107,0,.3)}} .kpis div:first-child b{{color:#fff}}
+.caixa,ul{{background:#fff;border:1px solid rgba(17,17,26,.08);border-radius:18px;overflow:hidden;
+box-shadow:0 1px 2px rgba(17,17,26,.04),0 8px 24px rgba(17,17,26,.06)}}
+.caixa{{overflow-x:auto}} ul{{padding:14px 18px 14px 36px;margin:0}} li{{margin:4px 0}}
 table{{border-collapse:collapse;width:100%;font-size:14px}}
-th,td{{text-align:left;padding:8px;border-bottom:1px solid #ddd;vertical-align:top}}
-th{{font-size:12px;text-transform:uppercase;color:#555}} .m{{font-weight:700;color:#ff6b00}}
-.mot,.id{{color:#666;font-size:12px}} .vazio{{color:#666}} a{{color:#111}}
+th,td{{text-align:left;padding:12px 14px;border-bottom:1px solid rgba(17,17,26,.08);vertical-align:top}}
+tr:last-child td{{border-bottom:0}}
+th{{font-size:11px;font-weight:650;text-transform:uppercase;letter-spacing:.6px;color:#6b6b76}}
+.m span{{display:inline-block;min-width:48px;text-align:center;padding:4px 10px;border-radius:999px;
+font-weight:700;font-size:12px;background:#f0f0f3;color:#6b6b76}}
+.m span.alto{{background:linear-gradient(135deg,#ff6b00,#ff8a3d);color:#fff}}
+.mot,.id{{color:#6b6b76;font-size:12px}} .vazio{{color:#6b6b76}}
+a{{color:#16161a;font-weight:650;text-decoration:none}} a:hover{{color:#c24f00}}
+@media (max-width:700px){{.kpis{{grid-template-columns:repeat(2,1fr)}}}}
 </style></head><body>
 <h1>Radar de <span>Vagas</span></h1><p>Relatório de {hoje}</p>
 <div class="kpis"><div>Novas com match<b>{len(r['novas'])}</b></div>
