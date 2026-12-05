@@ -94,3 +94,63 @@ def resumo(con, mes: str) -> dict:
         "sem_data": sem_data, "novas_hoje": radar,
         "sincronizado": ultima["fim"] if ultima else None,
     }
+
+
+# --------------------------------------------------------------------------- #
+FILTROS_CANDIDATURAS = {
+    "todas": "Todas",
+    "com_resposta": "Com resposta",
+    "sem_resposta": "Sem resposta",
+    "follow_up": "Fazer follow-up",
+}
+
+
+def candidaturas(con, filtro: str = "todas", mes: str = TODOS, dias_follow_up: int = 14) -> dict:
+    """Vagas a que te candidataste, com estado da resposta e dias de espera."""
+    hoje = date.today()
+    marcadores = ",".join("?" * len(E.CANDIDATADA))
+    linhas = [dict(r) for r in con.execute(
+        f"""SELECT v.*,
+                   (SELECT MIN(h.data) FROM historico h WHERE h.vaga_id = v.id
+                     AND h.etapa IN ('em_triagem','testes','entrevista','proposta','encerrada')
+                   ) AS resposta_em
+            FROM vagas v WHERE v.etapa IN ({marcadores})
+            ORDER BY COALESCE(v.candidatada_em, '0000') DESC, v.atualizada_em DESC""",
+        tuple(E.CANDIDATADA))]
+    if mes != TODOS:
+        linhas = [l for l in linhas if (l["candidatada_em"] or "").startswith(mes)]
+
+    for l in linhas:
+        enviada = date.fromisoformat(l["candidatada_em"]) if l["candidatada_em"] else None
+        l["dias"] = (hoje - enviada).days if enviada else None
+        if not l["retorno"]:
+            l["resposta_em"] = None
+        l["dias_resposta"] = ((date.fromisoformat(l["resposta_em"]) - enviada).days
+                              if l["resposta_em"] and enviada else None)
+        # à espera: candidatura enviada e ainda sem resposta nem encerramento
+        l["a_aguardar"] = l["etapa"] == "aguardando_retorno"
+        l["follow_up"] = l["a_aguardar"] and l["dias"] is not None and l["dias"] >= dias_follow_up
+        l["rotulo_etapa"] = E.ROTULO[l["etapa"]]
+
+    total = len(linhas)
+    com = [l for l in linhas if l["retorno"]]
+    tempos = [l["dias_resposta"] for l in com if l["dias_resposta"] is not None]
+    resumo = {
+        "enviadas": total,
+        "com_resposta": len(com),
+        "pct_resposta": round(100 * len(com) / total) if total else 0,
+        "a_aguardar": sum(l["a_aguardar"] for l in linhas),
+        "follow_up": sum(l["follow_up"] for l in linhas),
+        "sem_resposta_encerradas": sum(1 for l in linhas
+                                       if l["etapa"] == "encerrada" and not l["retorno"]),
+        "dias_medio_resposta": round(sum(tempos) / len(tempos)) if tempos else None,
+    }
+    filtros = {
+        "com_resposta": lambda l: bool(l["retorno"]),
+        "sem_resposta": lambda l: not l["retorno"],
+        "follow_up": lambda l: l["follow_up"],
+    }
+    if filtro in filtros:
+        linhas = [l for l in linhas if filtros[filtro](l)]
+    return {"linhas": linhas, "resumo": resumo, "filtro": filtro, "mes": mes,
+            "nome_mes": nome_mes(mes), "dias_follow_up": dias_follow_up}
