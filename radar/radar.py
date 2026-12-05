@@ -9,7 +9,7 @@ from email.message import EmailMessage
 from html import escape
 from pathlib import Path
 
-from . import db, fontes, match
+from . import db, fontes, ia, match
 from .match import ROTULO_MODELO
 
 log = logging.getLogger("radar")
@@ -23,10 +23,14 @@ def executar(cfg: dict, enviar_email: bool = True) -> dict:
     con.commit()
 
     vagas, erros = fontes.recolher(cfg)
+    avaliador = ia.criar(cfg)
+    cfg_ia = cfg.get("ia") or {}
+    chamadas_ia = 0
     limite = (date.today() - timedelta(days=pesquisa["dias_maximos"])).isoformat()
 
     resultado = {"novas": [], "republicadas": [], "ja_candidatado": [],
-                 "excluidas": 0, "antigas": 0, "recolhidas": len(vagas), "erros": erros}
+                 "excluidas": 0, "antigas": 0, "recolhidas": len(vagas), "erros": erros,
+                 "avaliadas_ia": 0}
     vistos: set[tuple[str, str]] = set()
     for v in vagas:
         chave = (v["fonte"], v["id_externo"])
@@ -43,12 +47,20 @@ def executar(cfg: dict, enviar_email: bool = True) -> dict:
         modelo = match.detetar_modelo(v)
         vid, estado = db.registar_vaga(con, v, pontos, motivos, modelo,
                                        pesquisa["dias_republicacao"])
+        if (avaliador and not avaliador.desligado and estado == "nova"
+                and pontos >= cfg_ia.get("minimo_regras", 40)
+                and chamadas_ia < cfg_ia.get("maximo_por_execucao", 40)):
+            chamadas_ia += 1
+            avaliacao = avaliador.avaliar({**v, "modelo": modelo})
+            if avaliacao:
+                db.guardar_ia(con, vid, avaliacao)
+                resultado["avaliadas_ia"] += 1
         linha = con.execute("SELECT * FROM vagas WHERE id=?", (vid,)).fetchone()
         if estado in ("nova", "republicada") and linha["candidatada_em"]:
             resultado["ja_candidatado"].append(dict(linha))
-        elif estado == "nova" and pontos >= perfil["match_minimo"]:
+        elif estado == "nova" and linha["match"] >= perfil["match_minimo"]:
             resultado["novas"].append(dict(linha))
-        elif estado == "republicada" and pontos >= perfil["match_minimo"]:
+        elif estado == "republicada" and linha["match"] >= perfil["match_minimo"]:
             resultado["republicadas"].append(dict(linha))
     con.commit()
 
@@ -79,7 +91,7 @@ def _linhas_html(vagas: list[dict], maximo: int) -> str:
     out = ["<table><tr><th>Match</th><th>Vaga</th><th>Empresa</th><th>Modelo</th>"
            "<th>Local</th><th>Fonte</th><th>Porquê</th></tr>"]
     for v in vagas[:maximo]:
-        motivos = ", ".join(json.loads(v["motivos"]))
+        motivos = v.get("ia_resumo") or ", ".join(json.loads(v["motivos"]))
         out.append(
             f'<tr><td class="m">{v["match"]}%</td>'
             f'<td><a href="{escape(v["url"])}">{escape(v["titulo"])}</a>'
@@ -121,7 +133,8 @@ th{{font-size:12px;text-transform:uppercase;color:#555}} .m{{font-weight:700;col
 <h2>Republicadas</h2>{_linhas_html(r['republicadas'], maximo)}
 <h2>Vagas a que já te candidataste e reapareceram</h2><ul>{ja}</ul>
 {"<h2>Fontes com erro</h2><ul>" + erros + "</ul>" if erros else ""}
-<p class="vazio">{r['excluidas']} excluídas pelas regras · {r['antigas']} demasiado antigas.</p>
+<p class="vazio">{r['excluidas']} excluídas pelas regras · {r['antigas']} demasiado antigas{
+f" · {r['avaliadas_ia']} avaliadas pelo Claude" if r.get('avaliadas_ia') else ""}.</p>
 </body></html>"""
 
 

@@ -16,6 +16,17 @@
     <p>{% if v.url %}<a class="btn" href="{{ v.url }}" target="_blank" rel="noopener">Abrir anúncio ↗</a>{% endif %}
        <span class="selo {{ 'lar' if v.etapa in ('em_triagem','testes','entrevista','proposta') }}">{{ ROTULO[v.etapa] }}</span>
        {% if v.republicada_em %}<span class="selo">Republicada em {{ v.republicada_em|data }}</span>{% endif %}</p>
+    {% if v.ia_resumo %}
+      {% set det = json.loads(v.ia_detalhes or '{}') %}
+      <div class="cartao ia-cartao">
+        <label class="campo">Avaliação do Claude{% if v.match_regras is not none %} · regras: {{ v.match_regras }}%{% endif %}</label>
+        <p>{{ v.ia_resumo }}</p>
+        <div class="grelha-ia">
+          <div><b>Pontos fortes</b><ul>{% for p in det.get('pontos_fortes', []) %}<li>{{ p }}</li>{% endfor %}</ul></div>
+          <div><b>Lacunas</b><ul>{% for p in det.get('lacunas', []) %}<li>{{ p }}</li>{% endfor %}</ul></div>
+        </div>
+      </div>
+    {% endif %}
     <div class="descricao">{{ v.descricao or 'Sem descrição.' }}</div>
   </div>
   <div>

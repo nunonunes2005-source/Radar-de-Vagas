@@ -115,6 +115,12 @@ details.add { margin-bottom: 14px; }
 details.add summary { cursor: pointer; font-weight: 700; font-size: 12px; }
 details.add form { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 
+.ia { font-size: 12px; margin: 3px 0; }
+.ia-cartao { border-left: 4px solid var(--laranja); margin-bottom: 14px; }
+.ia-cartao p { margin: 4px 0 10px; }
+.grelha-ia { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; font-size: 13px; }
+.grelha-ia ul { margin: 6px 0 0; padding-left: 18px; }
+
 @media (max-width: 900px) {
   .kpis { grid-template-columns: repeat(2, 1fr); }
   .paineis, .grelha2 { grid-template-columns: 1fr; }
