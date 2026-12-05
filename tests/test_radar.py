@@ -352,3 +352,13 @@ def test_relatorio_candidaturas(cfg):
     v = con.execute("SELECT etapa, retorno FROM vagas WHERE id=?", (ids[0],)).fetchone()
     assert (v["etapa"], v["retorno"]) == ("encerrada", 1)
     assert cli.post(f"/vaga/{ids[1]}/resposta", data={"tipo": "x"}).status_code == 400
+
+
+def test_voltar_a_nova_anula_candidatura(cfg):
+    con = db.ligar(cfg["dados"]["base_dados"])
+    vid, _ = db.adicionar_manual(con, "QA Engineer", "Empresa Teste", "")
+    assert db.candidatar(con, vid)
+    db.mudar_etapa(con, vid, "nova")
+    v = con.execute("SELECT * FROM vagas WHERE id=?", (vid,)).fetchone()
+    assert (v["etapa"], v["candidatada_em"], v["retorno"]) == ("nova", None, 0)
+    assert db.candidatar(con, vid)  # pode voltar a candidatar-se mais tarde

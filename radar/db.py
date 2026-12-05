@@ -168,16 +168,20 @@ def mudar_etapa(con, vid: int, etapa: str, data: str | None = None,
     date.fromisoformat(data)  # valida formato
 
     candidatada_em = linha["candidatada_em"]
-    if etapa in E.CANDIDATADA and not candidatada_em:
-        candidatada_em = data
     retorno = linha["retorno"]
+    etapa_max = linha["etapa_max"]
+    if etapa not in E.CANDIDATADA:
+        # voltar a "Nova", "A candidatar" ou "Descartada" anula a candidatura
+        candidatada_em, retorno, etapa_max = None, 0, E.POSICAO[etapa]
+    elif not candidatada_em:
+        candidatada_em = data
     if etapa in E.EM_ANDAMENTO:
         retorno = 1
     if etapa == "encerrada":
         # Encerrada com resposta (ex.: recusa) conta como retorno; passe
         # com_retorno=False quando a empresa nunca respondeu.
         retorno = 1 if (linha["etapa_max"] >= 3 or com_retorno is not False) else 0
-    etapa_max = max(linha["etapa_max"], E.POSICAO[etapa] if etapa != "encerrada" else 0)
+    etapa_max = max(etapa_max, E.POSICAO[etapa] if etapa != "encerrada" else 0)
 
     con.execute("""UPDATE vagas SET etapa=?, etapa_max=?, candidatada_em=?, retorno=?,
                    atualizada_em=? WHERE id=?""",
@@ -193,7 +197,7 @@ def candidatar(con, vid: int) -> bool:
         raise KeyError(f"Vaga {vid} não existe")
     if linha["etapa"] in E.CANDIDATADA:
         return False
-    mudar_etapa(con, vid, "aguardando_retorno", nota="candidatura enviada pelo dashboard")
+    mudar_etapa(con, vid, "aguardando_retorno", nota="marcada como enviada no dashboard")
     return True
 
 
