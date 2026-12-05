@@ -22,7 +22,9 @@ PADRAO = {
     "pesquisa": {
         "termos": ["product designer"],
         "fontes": {"remotive": True, "remoteok": True, "arbeitnow": True,
-                   "himalayas": True, "gupy": True, "landingjobs": True},
+                   "himalayas": True, "gupy": True, "landingjobs": True,
+                   "eures": True},
+        "eures_paises": ["pt"],
         "rss": [],
         "ficheiros_json": [],
         "dias_maximos": 30,

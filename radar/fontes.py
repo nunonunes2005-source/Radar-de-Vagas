@@ -142,7 +142,7 @@ def gupy(termos):
             }
 
 
-def landingjobs(termos, paginas: int = 4):
+def landingjobs(termos, paginas: int = 6):
     """Landing.jobs: vagas de tecnologia em Portugal e remotas na Europa."""
     from urllib.parse import urlparse
     for pagina in range(paginas):
@@ -154,18 +154,81 @@ def landingjobs(termos, paginas: int = 4):
             # o nome da empresa não vem na listagem; o URL é /at/<empresa>/<vaga>
             partes = urlparse(url).path.strip("/").split("/")
             empresa = partes[1].replace("-", " ").title() if len(partes) >= 3 and partes[0] == "at" else ""
-            local = ", ".join(x for x in (j.get("city"), j.get("country_name") or j.get("country_code")) if x)
+            locais = []
+            for loc in j.get("locations") or []:
+                pais = _PAISES.get((loc.get("country_code") or "").upper(), loc.get("country_code") or "")
+                locais.append(", ".join(x for x in (loc.get("city"), pais) if x))
             descricao = " ".join(sem_html(j.get(k)) for k in
                                  ("role_description", "main_requirements", "nice_to_have"))
             v = {
                 "fonte": "landingjobs", "id_externo": str(j.get("id") or url),
-                "titulo": j.get("title", ""), "empresa": empresa, "local": local,
+                "titulo": j.get("title", ""), "empresa": empresa, "local": "; ".join(locais),
                 "modelo": "remoto" if j.get("remote") else None,
-                "url": url, "descricao": descricao.strip(),
-                "tags": j.get("tags") or [], "publicada_em": _data(j.get("published_at")),
+                "url": url, "descricao": descricao.strip(), "tags": j.get("tags") or [],
+                # as vagas listadas estão abertas (podem ter sido publicadas há meses),
+                # por isso não se usa a data de publicação para as descartar
+                "publicada_em": None,
             }
             if _corresponde(v, termos):
                 yield v
+
+
+# Regiões NUTS de Portugal (os códigos do EURES vêm como PT11, PT1A0, PT192…)
+_NUTS_PT = {"PT11": "Norte", "PT15": "Algarve", "PT16": "Centro", "PT19": "Centro",
+            "PT17": "Lisboa", "PT1A": "Grande Lisboa", "PT1B": "Península de Setúbal",
+            "PT18": "Alentejo", "PT1C": "Alentejo", "PT1D": "Oeste e Vale do Tejo",
+            "PT20": "Açores", "PT30": "Madeira"}
+_PAISES = {"PT": "Portugal", "ES": "Spain", "FR": "France", "IE": "Ireland", "DE": "Germany",
+           "NL": "Netherlands", "BE": "Belgium", "LU": "Luxembourg", "IT": "Italy"}
+
+
+def _local_eures(mapa: dict | None) -> str:
+    partes = []
+    for pais, regioes in (mapa or {}).items():
+        nomes = {_NUTS_PT.get((r or "")[:4]) for r in (regioes or []) if pais == "PT"} - {None}
+        nome_pais = _PAISES.get(pais, pais)
+        partes.append(f"{', '.join(sorted(nomes))}, {nome_pais}" if nomes else nome_pais)
+    return "; ".join(partes)
+
+
+def eures(termos, paises=("pt",), paginas: int = 2):
+    """EURES (portal europeu de emprego da Comissão Europeia).
+
+    Inclui as ofertas dos serviços públicos de emprego (em Portugal, o IEFP) e
+    de empresas que recrutam na Europa. A pesquisa por palavra-chave é larga,
+    por isso as vagas são depois filtradas pelo título.
+    """
+    url = "https://europa.eu/eures/api/jv-searchengine/public/jv-search/search"
+    for termo in termos:
+        for pagina in range(1, paginas + 1):
+            corpo = {
+                "resultsPerPage": 50, "page": pagina, "sortSearch": "MOST_RECENT",
+                "keywords": [{"keyword": termo, "specificSearchCode": "EVERYWHERE"}],
+                "publicationPeriod": "LAST_MONTH", "occupationUris": [], "skillUris": [],
+                "requiredExperienceCodes": [], "positionScheduleCodes": [], "sectorCodes": [],
+                "educationAndQualificationLevelCodes": [], "positionOfferingCodes": [],
+                "locationCodes": list(paises), "euresFlagCodes": [], "otherBenefitsCodes": [],
+                "requiredLanguages": [], "minNumberPost": None, "sessionId": "radar-de-vagas",
+            }
+            r = requests.post(url, json=corpo, timeout=TIMEOUT,
+                              headers={**UA, "Accept": "application/json"})
+            r.raise_for_status()
+            dados = r.json()
+            for j in dados.get("jvs") or []:
+                empregador = j.get("employer") or {}
+                v = {
+                    "fonte": "eures", "id_externo": str(j.get("id")),
+                    "titulo": sem_html(j.get("title")),
+                    "empresa": empregador.get("name") or "" if isinstance(empregador, dict) else "",
+                    "local": _local_eures(j.get("locationMap")), "modelo": None,
+                    "url": f"https://europa.eu/eures/portal/jv-se/jv-details/{j.get('id')}?lang=pt",
+                    "descricao": sem_html(j.get("description")), "tags": [],
+                    "publicada_em": _data(j.get("creationDate")),
+                }
+                if _corresponde(v, termos):
+                    yield v
+            if pagina * 50 >= int(dados.get("numberRecords") or 0):
+                break
 
 
 def rss(url: str, termos):
@@ -219,6 +282,9 @@ def recolher(cfg: dict) -> tuple[list[dict], dict[str, str]]:
     termos = pesquisa["termos"]
     tarefas = [(nome, lambda f=f: f(termos))
                for nome, f in FONTES.items() if pesquisa["fontes"].get(nome)]
+    if pesquisa["fontes"].get("eures"):
+        paises = pesquisa.get("eures_paises") or ["pt"]
+        tarefas.append(("eures", lambda: eures(termos, paises)))
     tarefas += [(f"rss:{u}", lambda u=u: rss(u, termos)) for u in pesquisa.get("rss") or []]
     tarefas += [(f"json:{Path(p).name}", lambda p=p: ficheiro_json(p, termos))
                 for p in pesquisa.get("ficheiros_json") or []]

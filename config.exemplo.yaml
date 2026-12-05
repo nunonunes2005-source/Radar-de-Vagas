@@ -33,6 +33,9 @@ pesquisa:
     himalayas: true    # remotas internacionais
     gupy: true         # Brasil
     landingjobs: true  # tecnologia em Portugal / Europa
+    eures: true        # portal europeu de emprego (inclui ofertas do IEFP)
+  # Países pesquisados no EURES (códigos de 2 letras, ex.: pt, es)
+  eures_paises: [pt]
   # Feeds RSS/Atom extra (ex.: alertas de job boards, Google Alerts, feeds de empresas)
   rss: []
   # Ficheiros JSON com vagas (formato em exemplos/vagas_exemplo.json)

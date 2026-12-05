@@ -39,6 +39,14 @@ perfil:
     # Low-code
     - mendix developer
     - low-code developer
+    # Nomes usados nas ofertas do IEFP / EURES
+    - analista programador
+    - programador informatico
+    - tecnico de informatica
+    - tecnico de suporte informatico
+    - especialista em bases de dados
+    - administrador de bases de dados
+    - analista de sistemas
   senioridade: [senior, sénior, sr, pleno, mid, mid-level, intermediate, experienced]
   # Competências procuradas no título/descrição/tags (até 25 pontos)
   competencias: [oracle, sql, pl/sql, soapui, groovy, shell script, bash, linux, vba,
@@ -59,14 +67,18 @@ perfil:
 pesquisa:
   # Termos de pesquisa nas fontes (e filtro pelo título/tags)
   termos: [qa, quality assurance, tester, test automation, test engineer, sql,
-           database, oracle, data analyst, application support, mendix]
+           database, oracle, data analyst, application support, mendix,
+           testes, informática, programador, bases de dados, suporte informático]
   fontes:
     remotive: true      # remotas internacionais
     remoteok: true      # remotas internacionais
     himalayas: true     # remotas internacionais
-    landingjobs: false  # tecnologia em Portugal / Europa (a API não respondeu na 1.ª execução)
+    landingjobs: true   # tecnologia em Portugal / Europa
+    eures: true         # Portugal: portal europeu de emprego (inclui ofertas do IEFP)
     arbeitnow: false    # sobretudo Alemanha (pede alemão)
     gupy: false         # Brasil
+  # Países pesquisados no EURES
+  eures_paises: [pt]
   rss: []
   ficheiros_json: []
   dias_maximos: 30

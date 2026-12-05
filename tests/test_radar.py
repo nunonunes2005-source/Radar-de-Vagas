@@ -168,3 +168,36 @@ def test_remoto_restrito_a_outro_pais_penaliza(cfg):
     fora = match.calcular({**base, "local": "United States"}, p)[0]
     dentro = match.calcular({**base, "local": "Portugal"}, p)[0]
     assert dentro - fora >= 40
+
+
+def test_local_eures_regioes():
+    from radar.fontes import _local_eures
+    assert _local_eures({"PT": ["PT192", "PT16E"]}) == "Centro, Portugal"
+    assert _local_eures({"PT": [None]}) == "Portugal"
+    assert _local_eures({"PT": ["PT1A0"], "ES": ["ES30"]}) == "Grande Lisboa, Portugal; Spain"
+
+
+def test_fontes_portugal_com_respostas_simuladas(monkeypatch):
+    from radar import fontes
+
+    class Resp:
+        def __init__(self, dados): self.dados = dados
+        def json(self): return self.dados
+        def raise_for_status(self): pass
+
+    landing = [{"id": 1, "title": "Senior Database Analyst", "remote": False,
+                "url": "https://landing.jobs/at/we-are-meta/senior-database-analyst",
+                "locations": [{"city": "Lisbon", "country_code": "PT"}], "tags": ["SQL"],
+                "role_description": "<p>Oracle</p>", "published_at": "2025-01-01T00:00:00Z"}]
+    paginas = iter([landing, []])
+    monkeypatch.setattr(fontes, "_get", lambda *a, **k: Resp(next(paginas)))
+    v = list(fontes.landingjobs(["database"]))[0]
+    assert (v["empresa"], v["local"], v["publicada_em"]) == ("We Are Meta", "Lisbon, Portugal", None)
+
+    eures = {"numberRecords": 1, "jvs": [{"id": "X1", "title": "Senior QA Engineer",
+             "employer": {"name": "retarus GmbH"}, "locationMap": {"PT": [None]},
+             "description": "Testes &amp; automação", "creationDate": "1767414600253"}]}
+    monkeypatch.setattr(fontes.requests, "post", lambda *a, **k: Resp(eures))
+    v = list(fontes.eures(["qa"]))[0]
+    assert v["empresa"] == "retarus GmbH" and v["local"] == "Portugal"
+    assert v["url"].endswith("/jv-details/X1?lang=pt") and v["descricao"] == "Testes & automação"
