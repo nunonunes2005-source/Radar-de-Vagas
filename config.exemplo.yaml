@@ -32,6 +32,7 @@ pesquisa:
     arbeitnow: true    # Europa
     himalayas: true    # remotas internacionais
     gupy: true         # Brasil
+    landingjobs: true  # tecnologia em Portugal / Europa
   # Feeds RSS/Atom extra (ex.: alertas de job boards, Google Alerts, feeds de empresas)
   rss: []
   # Ficheiros JSON com vagas (formato em exemplos/vagas_exemplo.json)

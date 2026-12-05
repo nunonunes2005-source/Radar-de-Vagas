@@ -142,6 +142,32 @@ def gupy(termos):
             }
 
 
+def landingjobs(termos, paginas: int = 4):
+    """Landing.jobs: vagas de tecnologia em Portugal e remotas na Europa."""
+    from urllib.parse import urlparse
+    for pagina in range(paginas):
+        dados = _get("https://landing.jobs/api/v1/jobs", limit=50, offset=pagina * 50).json()
+        if not isinstance(dados, list) or not dados:
+            break
+        for j in dados:
+            url = j.get("url") or ""
+            # o nome da empresa não vem na listagem; o URL é /at/<empresa>/<vaga>
+            partes = urlparse(url).path.strip("/").split("/")
+            empresa = partes[1].replace("-", " ").title() if len(partes) >= 3 and partes[0] == "at" else ""
+            local = ", ".join(x for x in (j.get("city"), j.get("country_name") or j.get("country_code")) if x)
+            descricao = " ".join(sem_html(j.get(k)) for k in
+                                 ("role_description", "main_requirements", "nice_to_have"))
+            v = {
+                "fonte": "landingjobs", "id_externo": str(j.get("id") or url),
+                "titulo": j.get("title", ""), "empresa": empresa, "local": local,
+                "modelo": "remoto" if j.get("remote") else None,
+                "url": url, "descricao": descricao.strip(),
+                "tags": j.get("tags") or [], "publicada_em": _data(j.get("published_at")),
+            }
+            if _corresponde(v, termos):
+                yield v
+
+
 def rss(url: str, termos):
     raiz = ET.fromstring(_get(url).content)
     itens = raiz.iter("item")
@@ -184,7 +210,7 @@ def ficheiro_json(caminho: str, termos):
 
 
 FONTES = {"remotive": remotive, "remoteok": remoteok, "arbeitnow": arbeitnow,
-          "himalayas": himalayas, "gupy": gupy}
+          "himalayas": himalayas, "gupy": gupy, "landingjobs": landingjobs}
 
 
 def recolher(cfg: dict) -> tuple[list[dict], dict[str, str]]:

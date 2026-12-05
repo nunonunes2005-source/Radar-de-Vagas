@@ -6,41 +6,70 @@
 perfil:
   nome: "Radar de Vagas"
   iniciais: "RV"
-  # Cargos que procuras (contam 40 pontos se aparecerem no título)
+  # Cargos procurados (40 pontos se aparecerem no título)
   cargos_alvo:
-    - product designer
-    - designer de produto
-    - ux designer
-    - product design lead
-  # Palavras de senioridade (10 pontos se no título)
-  senioridade: [senior, sênior, sr, staff, lead, principal, especialista]
+    # Qualidade e testes
+    - qa engineer
+    - qa analyst
+    - qa automation
+    - quality assurance
+    - test engineer
+    - test automation
+    - test analyst
+    - software tester
+    - tester
+    - engenheiro de testes
+    - analista de testes
+    - testes de software
+    # Bases de dados e dados
+    - database analyst
+    - database developer
+    - analista de base de dados
+    - analista de bases de dados
+    - sql developer
+    - pl/sql developer
+    - oracle developer
+    - data analyst
+    - analista de dados
+    # Suporte técnico e aplicacional
+    - application support
+    - technical support engineer
+    - production support
+    - suporte aplicacional
+    # Low-code
+    - mendix developer
+    - low-code developer
+  senioridade: [senior, sénior, sr, pleno, mid, mid-level, intermediate, experienced]
   # Competências procuradas no título/descrição/tags (até 25 pontos)
-  competencias: [figma, design system, ux research, prototipagem, prototyping,
-                 b2b, saas, acessibilidade, accessibility, discovery]
+  competencias: [oracle, sql, pl/sql, soapui, groovy, shell script, bash, linux, vba,
+                 robot framework, python, api testing, soap, rest, test automation,
+                 automação, mendix, low-code, telecom, telecomunicações, java, c#,
+                 data analysis, monitoring, french, francês, spanish, espanhol]
   # Vagas com estes termos no título são ignoradas
-  excluir: [estágio, estagio, intern, internship, junior, júnior, jr, graphic designer,
-            designer gráfico, motion designer]
-  # remoto | hibrido | presencial  (15 pontos se coincidir)
+  excluir: [estágio, estagio, intern, internship, trainee, junior, júnior, jr,
+            head of, director, diretor, vp, chief, manager,
+            hardware, mechanical, electrical, civil, medical, clinical, sales, vendas]
+  # remoto | hibrido | presencial
   modelos_trabalho: [remoto, hibrido]
-  # Locais aceites (10 pontos). Vagas remotas "Worldwide" também contam.
-  localizacoes: [Portugal, Lisboa, Porto, Brasil, Brazil, Europe, Europa, EMEA, LATAM]
-  # Só entram no relatório vagas com match >= a este valor
-  match_minimo: 45
+  # Locais aceites. Vagas remotas "Worldwide" também contam.
+  localizacoes: [Portugal, Europe, Europa, EMEA, EU, European Union, CET, WET, Spain, Espanha]
+  match_minimo: 55
 
 pesquisa:
-  termos: [product designer, ux designer, designer de produto]
+  # Termos de pesquisa nas fontes (e filtro pelo título/tags)
+  termos: [qa, quality assurance, tester, test automation, test engineer, sql,
+           database, oracle, data analyst, application support, mendix]
   fontes:
-    remotive: true     # vagas remotas internacionais
-    remoteok: true     # vagas remotas internacionais
-    arbeitnow: true    # Europa
-    himalayas: true    # remotas internacionais
-    gupy: true         # Brasil
-  # Feeds RSS/Atom extra (ex.: alertas de job boards, Google Alerts, feeds de empresas)
+    remotive: true      # remotas internacionais
+    remoteok: true      # remotas internacionais
+    himalayas: true     # remotas internacionais
+    landingjobs: true   # tecnologia em Portugal / Europa
+    arbeitnow: false    # sobretudo Alemanha (pede alemão)
+    gupy: false         # Brasil
   rss: []
-  # Ficheiros JSON com vagas (formato em exemplos/vagas_exemplo.json)
   ficheiros_json: []
-  dias_maximos: 30        # ignora vagas publicadas há mais de N dias
-  dias_republicacao: 7    # reaparecer após N dias = "republicada"
+  dias_maximos: 30
+  dias_republicacao: 7
 
 agendamento:
   hora: "08:00"
