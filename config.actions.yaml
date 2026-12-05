@@ -48,7 +48,8 @@ perfil:
   # Vagas com estes termos no título são ignoradas
   excluir: [estágio, estagio, intern, internship, trainee, junior, júnior, jr,
             head of, director, diretor, vp, chief, manager,
-            hardware, mechanical, electrical, civil, medical, clinical, sales, vendas]
+            hardware, mechanical, electrical, civil, medical, clinical, sales, vendas,
+            manufacturing, produção, fabrico]
   # remoto | hibrido | presencial
   modelos_trabalho: [remoto, hibrido]
   # Locais aceites. Vagas remotas "Worldwide" também contam.
@@ -63,7 +64,7 @@ pesquisa:
     remotive: true      # remotas internacionais
     remoteok: true      # remotas internacionais
     himalayas: true     # remotas internacionais
-    landingjobs: true   # tecnologia em Portugal / Europa
+    landingjobs: false  # tecnologia em Portugal / Europa (a API não respondeu na 1.ª execução)
     arbeitnow: false    # sobretudo Alemanha (pede alemão)
     gupy: false         # Brasil
   rss: []

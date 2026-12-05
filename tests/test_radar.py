@@ -160,3 +160,11 @@ def test_config_actions_valido():
     raiz = Path(__file__).resolve().parent.parent
     cfg = config.carregar(raiz / "config.actions.yaml")
     assert cfg["relatorio"]["email"]["ativo"] is False and cfg["ia"]["ativo"] is False
+
+
+def test_remoto_restrito_a_outro_pais_penaliza(cfg):
+    p = cfg["perfil"]
+    base = {"titulo": "Senior Product Designer", "modelo": "remoto", "descricao": "figma"}
+    fora = match.calcular({**base, "local": "United States"}, p)[0]
+    dentro = match.calcular({**base, "local": "Portugal"}, p)[0]
+    assert dentro - fora >= 40

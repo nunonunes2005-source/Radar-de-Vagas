@@ -100,6 +100,11 @@ def calcular(vaga: dict, perfil: dict) -> tuple[int, list[str]]:
             contem(local, w) for w in ("worldwide", "anywhere", "global", "mundo"))):
         pts_loc = 10
         motivos.append("remoto global")
+    elif local:
+        # local indicado e fora dos aceites: em vagas remotas costuma ser restrição de
+        # país (ex.: "United States"), por isso penaliza em vez de só não somar
+        pts_loc = -40
+        motivos.append("local fora dos aceites")
     else:
         pts_loc = 0
 
