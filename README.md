@@ -40,6 +40,7 @@ python -m radar -c demo.yaml dashboard      # http://127.0.0.1:8000
 | `python -m radar adicionar --titulo "Product Designer" --empresa X --url ... --etapa aguardando_retorno` | Regista uma vaga encontrada à mão (LinkedIn, Indeed, indicação) |
 | `python -m radar verificar <url ou empresa cargo>` | "Já me candidatei a isto?" |
 | `python -m radar exportar planilha.csv` / `importar planilha.csv` | Edita as candidaturas no Excel/Sheets e volta a importar |
+| `python -m radar linkedin` | Mostra as vagas dos alertas do LinkedIn no teu e-mail (teste, não grava) |
 | `python -m radar dashboard` | Abre o site de acompanhamento |
 | `python -m radar agendar` | Fica a correr e executa o radar todos os dias à hora do config |
 
@@ -112,9 +113,36 @@ Para controlar o custo, só são avaliadas vagas **novas** com nota por regras �
 | EURES | Portal europeu de emprego; em Portugal inclui as ofertas do IEFP (`pesquisa.eures_paises`) |
 | Gupy | Brasil |
 | RSS/Atom (`pesquisa.rss`) | Qualquer feed: job boards, páginas de carreira, alertas |
+| Alertas do LinkedIn por e-mail (`pesquisa.linkedin_email`) | As vagas dos teus alertas do LinkedIn (ver abaixo) |
 | JSON (`pesquisa.ficheiros_json`) | Vagas vindas de outros scripts ou exports |
 
-**LinkedIn e Indeed:** não têm API pública de pesquisa e os termos de uso proíbem scraping, por isso o radar não os consulta diretamente. Para essas vagas, usa `radar adicionar` (ou o formulário no dashboard) quando te candidatares. Assim o radar continua a detetar republicações e candidaturas repetidas.
+**LinkedIn:** não tem API pública e proíbe scraping, mas os **alertas de vaga que chegam por e-mail** entram no radar (ver abaixo). Para vagas encontradas de outra forma (Indeed, indicação), usa `radar adicionar` ou o formulário no dashboard.
+
+### Vagas dos alertas do LinkedIn (e-mail)
+
+Cada alerta de vaga do LinkedIn traz até 6 vagas: título, empresa, local, modelo e o link. O radar lê esses e-mails por IMAP, junta as vagas às das outras fontes, calcula o match, deteta duplicados e diz se já te candidataste.
+
+1. No Gmail, ativa a verificação em 2 passos e cria uma **app password** em <https://myaccount.google.com/apppasswords>. É uma senha de 16 letras só para o radar, que podes revogar quando quiseres.
+2. Guarda-a numa variável de ambiente (nunca no config):
+   * Windows (PowerShell): `setx RADAR_GMAIL_SENHA "abcdabcdabcdabcd"` e depois **abre um PowerShell novo**
+   * Linux/macOS: `export RADAR_GMAIL_SENHA=abcdabcdabcdabcd`
+3. No teu `config.yaml` (o do teu computador, que não vai para o GitHub):
+
+   ```yaml
+   pesquisa:
+     linkedin_email:
+       ativo: true
+       utilizador: "o-teu-endereco@gmail.com"
+       pasta: "[Mailbox]/Linkedin"   # a etiqueta onde ficam os alertas (ou INBOX)
+       dias: 7
+   ```
+4. Testa: `python -m radar linkedin` mostra as vagas encontradas nos e-mails, sem gravar nada. Depois `python -m radar executar` junta-as ao radar.
+
+Notas:
+* Os alertas reencaminhados de outra conta (ex.: Hotmail → Gmail) também funcionam.
+* O radar só lê os e-mails (modo de leitura): não os apaga nem os marca como lidos.
+* No GitHub Actions esta fonte fica desligada, porque precisaria da senha como segredo do repositório.
+* Sem senha: guarda os e-mails como `.eml` numa pasta e usa `pasta_eml: "C:/caminho/da/pasta"` em vez do IMAP.
 
 Para acrescentar uma fonte, escreve em `radar/fontes.py` uma função que devolva dicionários com
 `fonte, id_externo, titulo, empresa, local, modelo, url, descricao, tags, publicada_em` e regista-a em `FONTES`.

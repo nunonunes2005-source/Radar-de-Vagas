@@ -36,6 +36,19 @@ pesquisa:
     eures: true        # portal europeu de emprego (inclui ofertas do IEFP)
   # Países pesquisados no EURES (códigos de 2 letras, ex.: pt, es)
   eures_paises: [pt]
+  # Vagas dos alertas do LinkedIn que chegam por e-mail (lidos por IMAP).
+  # Gmail: cria uma "app password" (myaccount.google.com/apppasswords, precisa da
+  # verificação em 2 passos) e guarda-a na variável de ambiente RADAR_GMAIL_SENHA.
+  # Nunca escrevas a senha neste ficheiro.
+  linkedin_email:
+    ativo: false
+    servidor: imap.gmail.com
+    utilizador: ""            # o teu endereço Gmail (ou variável RADAR_GMAIL_UTILIZADOR)
+    senha_env: RADAR_GMAIL_SENHA
+    pasta: INBOX              # etiqueta/pasta onde ficam os alertas, ex.: "[Mailbox]/Linkedin"
+    dias: 7                   # lê os e-mails dos últimos N dias
+    pais: Portugal            # acrescentado ao local ("Lisboa (Híbrido)" → "Lisboa, Portugal")
+    pasta_eml: ""             # alternativa sem senha: pasta com ficheiros .eml guardados à mão
   # Feeds RSS/Atom extra (ex.: alertas de job boards, Google Alerts, feeds de empresas)
   rss: []
   # Ficheiros JSON com vagas (formato em exemplos/vagas_exemplo.json)

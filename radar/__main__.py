@@ -119,6 +119,29 @@ def cmd_importar(args, cfg):
         print("  " + e)
 
 
+def cmd_linkedin(args, cfg):
+    """Mostra as vagas encontradas nos alertas do LinkedIn (sem gravar nada)."""
+    from . import linkedin_email as L
+    c = dict(cfg["pesquisa"].get("linkedin_email") or {})
+    if args.dias:
+        c["dias"] = args.dias
+    if args.eml:
+        vagas = [v for f in args.eml for v in L.vagas_da_mensagem(open(f, "rb").read(),
+                                                                     c.get("pais") or "")]
+    else:
+        try:
+            vagas = L.linkedin_email(c)
+        except Exception as exc:  # noqa: BLE001 - mensagem clara para o utilizador
+            print(f"Não consegui ler o e-mail: {exc}", file=sys.stderr)
+            sys.exit(1)
+    for v in vagas:
+        print(f"{v['publicada_em'] or '—':10}  {v['titulo']} — {v['empresa'] or '?'} "
+              f"· {v['local'] or '—'} ({v['modelo'] or '—'})\n            {v['url']}")
+    print(f"{len(vagas)} vagas do LinkedIn encontradas."
+          + ("" if c.get("ativo") or args.eml else
+             "  (Para entrarem no radar, põe pesquisa.linkedin_email.ativo: true)"))
+
+
 def cmd_dashboard(args, cfg):
     from .web.app import criar_app
     criar_app(cfg).run(host=args.host, port=args.porta, debug=args.debug)
@@ -204,6 +227,11 @@ def main(argv=None):
     s = sub.add_parser("importar", help="aplica alterações feitas na planilha CSV")
     s.add_argument("ficheiro")
     s.set_defaults(f=cmd_importar)
+
+    s = sub.add_parser("linkedin", help="testa a leitura dos alertas do LinkedIn no e-mail")
+    s.add_argument("--dias", type=int, help="e-mails dos últimos N dias")
+    s.add_argument("--eml", nargs="+", help="lê estes ficheiros .eml em vez do e-mail")
+    s.set_defaults(f=cmd_linkedin)
 
     s = sub.add_parser("dashboard", help="abre o site de acompanhamento")
     s.add_argument("--porta", type=int, default=8000)
