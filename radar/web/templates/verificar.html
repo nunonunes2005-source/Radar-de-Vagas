@@ -13,12 +13,12 @@
     {% elif res %}Encontrei {{ res|length }} vaga(s) registada(s), mas ainda sem candidatura.
     {% else %}Não há registo desta vaga. Podes avançar!{% endif %}
   </div>
-  <table class="lista">
+  <div class="tabela"><table class="lista">
     {% for v in res %}
     <tr><td><a class="tit" href="{{ url_for('vaga', vid=v.id) }}">{{ v.titulo }}</a></td><td>{{ v.empresa }}</td>
         <td><span class="selo">{{ ROTULO[v.etapa] }}</span></td><td class="mono">{{ v.candidatada_em|data }}</td>
         <td class="mono">{% if v.republicada_em %}republicada {{ v.republicada_em|data }}{% endif %}</td></tr>
     {% endfor %}
-  </table>
+  </table></div>
 {% endif %}
 {% endblock %}

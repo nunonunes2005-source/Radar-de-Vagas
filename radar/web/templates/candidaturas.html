@@ -32,7 +32,7 @@
   <a href="{{ url_for('exportar') }}" class="sec" style="margin-left:12px">Exportar CSV</a>
 </div>
 
-<table class="lista">
+<div class="tabela"><table class="lista">
   <tr><th>Empresa</th><th>Vaga</th><th>Enviada</th><th>Espera</th><th>Resposta</th><th>Etapa</th><th>Registar resposta</th></tr>
   {% for v in r.linhas %}
   <tr class="{{ 'follow' if v.follow_up }}">
@@ -61,5 +61,5 @@
   {% else %}
   <tr><td colspan="7" class="mono">Nenhuma candidatura {{ 'neste filtro' if r.filtro != 'todas' else 'ainda' }}. Usa o botão “Candidatar-me” na página Vagas.</td></tr>
   {% endfor %}
-</table>
+</table></div>
 {% endblock %}

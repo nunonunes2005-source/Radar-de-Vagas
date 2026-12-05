@@ -46,14 +46,14 @@
       {% include "_etapa_form.html" %}
       <p class="mono">Candidatura: {{ v.candidatada_em|data }} · Retorno: {{ 'sim' if v.retorno else 'não' }}</p>
     </div>
-    <div class="cartao" style="margin-top:10px">
+    <div class="cartao" >
       <form method="post" action="{{ url_for('notas', vid=v.id) }}">
         <label class="campo">Notas (CV usado, contactos, próximos passos)</label>
         <textarea name="notas" rows="6" style="width:100%">{{ v.notas }}</textarea>
         <button class="btn" type="submit" style="margin-top:6px">Guardar</button>
       </form>
     </div>
-    <div class="cartao" style="margin-top:10px">
+    <div class="cartao" >
       <label class="campo">Histórico</label>
       {% for h in hist %}<div class="etapa"><div class="l"><span>{{ ROTULO.get(h.etapa, h.etapa) }}{% if h.nota %} — {{ h.nota }}{% endif %}</span><b>{{ h.data|data }}</b></div></div>
       {% else %}<p class="mono">Sem alterações.</p>{% endfor %}
