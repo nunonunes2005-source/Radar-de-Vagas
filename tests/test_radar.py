@@ -235,3 +235,94 @@ def test_carta_de_apresentacao(cfg, monkeypatch):
     monkeypatch.setattr(ia, "para_cartas", lambda _cfg: Falso())
     pagina = cli.post(f"/vaga/{vid}/carta", follow_redirects=True).get_data(as_text=True)
     assert "Candidato-me a Database Analyst" in pagina and "texto-carta" in pagina
+
+
+# --------------------------------------------------------------------------- #
+# Alertas do LinkedIn por e-mail (exemplo fictício, no formato real dos alertas)
+_LI = "https://www.linkedin.com/comm/jobs/view/{id}/?trackingId=x&trk=eml-{trk}_{id}"
+ALERTA_TEXTO = f"""________________________________
+De: Alertas de vaga do LinkedIn <jobalerts-noreply@linkedin.com>
+Assunto: Empresa Alfa está contratando para o cargo de Desenvolvedor Plsql
+
+Olá. Empresa Alfa está contratando para uma vaga de Desenvolvedor Plsql. Isso é baseado no seu alerta de “Desenvolvedor de SQL”.
+[LinkedIn] <https://www.linkedin.com/comm/feed/?trk=x>
+[Empresa Alfa] <{_LI.format(id=111, trk='company_logo')}> <{_LI.format(id=111, trk='job_posting')}>
+Desenvolvedor Plsql <{_LI.format(id=111, trk='jobcard_body')}>
+
+Empresa Alfa · Lisboa, Portugal (Híbrido)
+
+[Pessoa Fictícia]
+
+2 conexões
+
+[Candidatura simplificada]
+
+[Beta IT] <{_LI.format(id=222, trk='company_logo')}> <{_LI.format(id=222, trk='job_posting')}>
+DBA de SQL <{_LI.format(id=222, trk='jobcard_body')}>
+
+Beta IT · Lisboa e Região (Híbrido)
+
+€ 1,8 mil-€ 3,5 mil por mês
+
+[Gama] <{_LI.format(id=333, trk='company_logo')}> <{_LI.format(id=333, trk='job_posting')}>
+Data Engineer <{_LI.format(id=333, trk='jobcard_body')}>
+
+Gama · Portugal (Remoto)
+
+<https://www.linkedin.com/comm/jobs/search-results/?keywords=SQL>
+Ver vagas novas <https://www.linkedin.com/comm/jobs/search-results/?keywords=SQL>
+"""
+
+ALERTA_HTML = f"""<html><body><table>
+<tr><td><p>Isso é baseado no seu alerta de “Consultor”.</p></td></tr>
+<tr><td><a href="{_LI.format(id=444, trk='company_logo')}"><img alt="Delta" src="x.png"></a></td>
+<td><a href="{_LI.format(id=444, trk='jobcard_body')}"><span>Data Consultant</span></a>
+<p>Delta · Porto (Presencial)</p></td></tr>
+</table></body></html>"""
+
+
+def _eml(corpo, tipo="plain"):
+    from email.message import EmailMessage
+    m = EmailMessage()
+    m["From"] = "alertas@example.com"
+    m["Subject"] = "FW: alerta"
+    m["Date"] = "Fri, 04 Dec 2026 09:15:13 +0000"
+    m.set_content(corpo, subtype=tipo)
+    return m.as_bytes()
+
+
+def test_linkedin_texto():
+    from radar.linkedin_email import vagas_da_mensagem
+    vagas = {v["id_externo"]: v for v in vagas_da_mensagem(_eml(ALERTA_TEXTO), "Portugal")}
+    assert set(vagas) == {"111", "222", "333"}
+    a = vagas["111"]
+    assert (a["titulo"], a["empresa"], a["local"], a["modelo"]) == \
+        ("Desenvolvedor Plsql", "Empresa Alfa", "Lisboa, Portugal", "hibrido")
+    assert a["url"] == "https://www.linkedin.com/jobs/view/111/"
+    assert a["publicada_em"] == "2026-12-04"
+    assert a["tags"] == ["Desenvolvedor de SQL"]
+    assert vagas["222"]["local"] == "Lisboa e Região, Portugal"
+    assert "por mês" in vagas["222"]["descricao"]
+    assert vagas["333"]["modelo"] == "remoto" and vagas["333"]["local"] == "Portugal"
+
+
+def test_linkedin_html():
+    from radar.linkedin_email import vagas_da_mensagem
+    [v] = vagas_da_mensagem(_eml(ALERTA_HTML, "html"))
+    assert (v["id_externo"], v["titulo"], v["empresa"], v["local"], v["modelo"]) == \
+        ("444", "Data Consultant", "Delta", "Porto", "presencial")
+
+
+def test_linkedin_pasta_eml_entra_no_radar(cfg, tmp_path):
+    from radar.radar import executar
+    (tmp_path / "a.eml").write_bytes(_eml(ALERTA_TEXTO))
+    (tmp_path / "b.eml").write_bytes(_eml(ALERTA_TEXTO))  # repetido: não duplica
+    cfg["pesquisa"]["ficheiros_json"] = []
+    cfg["pesquisa"]["dias_maximos"] = 100000
+    cfg["pesquisa"]["linkedin_email"] = {"ativo": True, "pasta_eml": str(tmp_path),
+                                         "pais": "Portugal"}
+    executar(cfg, enviar_email=False)
+    con = db.ligar(cfg["dados"]["base_dados"])
+    linhas = con.execute("SELECT titulo, url FROM vagas").fetchall()
+    assert len(linhas) == 3
+    assert all("linkedin.com/jobs/view/" in r["url"] for r in linhas)

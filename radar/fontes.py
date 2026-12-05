@@ -5,8 +5,8 @@ Cada fonte devolve uma lista de dicionários com o formato:
     descricao, tags (lista), publicada_em (AAAA-MM-DD ou None)
 
 Só são usadas APIs públicas / feeds abertos. O LinkedIn e o Indeed não têm API
-pública de pesquisa e proíbem scraping; para essas vagas usa os alertas por
-RSS/e-mail ou `radar adicionar` (ver README).
+pública de pesquisa e proíbem scraping; as vagas do LinkedIn entram pelos alertas
+que chegam por e-mail (ver linkedin_email.py) ou com `radar adicionar`.
 """
 from __future__ import annotations
 
@@ -285,6 +285,11 @@ def recolher(cfg: dict) -> tuple[list[dict], dict[str, str]]:
     if pesquisa["fontes"].get("eures"):
         paises = pesquisa.get("eures_paises") or ["pt"]
         tarefas.append(("eures", lambda: eures(termos, paises)))
+    li = pesquisa.get("linkedin_email") or {}
+    if li.get("ativo"):
+        from .linkedin_email import linkedin_email
+        # os alertas já são escolhidos por ti no LinkedIn: não se filtram pelos termos
+        tarefas.append(("linkedin", lambda: linkedin_email(li)))
     tarefas += [(f"rss:{u}", lambda u=u: rss(u, termos)) for u in pesquisa.get("rss") or []]
     tarefas += [(f"json:{Path(p).name}", lambda p=p: ficheiro_json(p, termos))
                 for p in pesquisa.get("ficheiros_json") or []]

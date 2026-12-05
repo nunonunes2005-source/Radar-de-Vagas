@@ -31,6 +31,18 @@ perfil:
     - oracle developer
     - data analyst
     - analista de dados
+    - database administrator
+    - dba
+    - plsql
+    - desenvolvedor plsql
+    - desenvolvedor pl/sql
+    - data engineer
+    - engenheiro de dados
+    - data consultant
+    - bi analyst
+    - bi developer
+    - business intelligence
+    - power bi
     # Suporte técnico e aplicacional
     - application support
     - technical support engineer
@@ -50,7 +62,7 @@ perfil:
   competencias: [oracle, sql, pl/sql, soapui, groovy, shell script, bash, linux, vba,
                  robot framework, python, api testing, soap, rest, test automation,
                  automação, mendix, low-code, telecom, telecomunicações, java, c#,
-                 data analysis, monitoring, french, francês, spanish, espanhol]
+                 data analysis, monitoring, power bi, excel, etl, data warehouse, french, francês, spanish, espanhol]
   # Vagas com estes termos no título são ignoradas
   excluir: [estágio, estagio, intern, internship, trainee, junior, júnior, jr,
             head of, director, diretor, vp, chief, manager,
@@ -67,6 +79,7 @@ pesquisa:
   # Termos de pesquisa nas fontes (e filtro pelo título/tags)
   termos: [qa, quality assurance, tester, test automation, test engineer, sql,
            database, oracle, data analyst, application support, mendix,
+           data engineer, dba, pl/sql, business intelligence, power bi,
            testes, informática, bases de dados, suporte informático]
   fontes:
     remotive: true      # remotas internacionais
@@ -78,6 +91,14 @@ pesquisa:
     gupy: false         # Brasil
   # Países pesquisados no EURES
   eures_paises: [pt]
+  # Alertas de vaga do LinkedIn que chegam por e-mail.
+  # Aqui (GitHub Actions) fica desligado: ler o e-mail precisa de uma senha, e este
+  # repositório é público. Liga-o no config.yaml do teu computador (ver README).
+  linkedin_email:
+    ativo: false
+    pasta: "[Mailbox]/Linkedin"
+    dias: 7
+    pais: Portugal
   rss: []
   ficheiros_json: []
   dias_maximos: 30
