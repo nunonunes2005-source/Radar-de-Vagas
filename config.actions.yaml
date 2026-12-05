@@ -40,8 +40,6 @@ perfil:
     - mendix developer
     - low-code developer
     # Nomes usados nas ofertas do IEFP / EURES
-    - analista programador
-    - programador informatico
     - tecnico de informatica
     - tecnico de suporte informatico
     - especialista em bases de dados
@@ -61,19 +59,20 @@ perfil:
   # remoto | hibrido | presencial
   modelos_trabalho: [remoto, hibrido]
   # Locais aceites. Vagas remotas "Worldwide" também contam.
-  localizacoes: [Portugal, Europe, Europa, EMEA, EU, European Union, CET, WET, Spain, Espanha]
+  # (Espanha ficou de fora: as vagas remotas "só Espanha" não aceitam residentes em Portugal)
+  localizacoes: [Portugal, Europe, Europa, EMEA, EU, European Union, CET, WET]
   match_minimo: 55
 
 pesquisa:
   # Termos de pesquisa nas fontes (e filtro pelo título/tags)
   termos: [qa, quality assurance, tester, test automation, test engineer, sql,
            database, oracle, data analyst, application support, mendix,
-           testes, informática, programador, bases de dados, suporte informático]
+           testes, informática, bases de dados, suporte informático]
   fontes:
     remotive: true      # remotas internacionais
     remoteok: true      # remotas internacionais
     himalayas: true     # remotas internacionais
-    landingjobs: true   # tecnologia em Portugal / Europa
+    landingjobs: false  # bloqueia os servidores do GitHub (erro 403); funciona no teu computador
     eures: true         # Portugal: portal europeu de emprego (inclui ofertas do IEFP)
     arbeitnow: false    # sobretudo Alemanha (pede alemão)
     gupy: false         # Brasil
