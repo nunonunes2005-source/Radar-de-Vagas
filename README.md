@@ -103,6 +103,7 @@ Para controlar o custo, só são avaliadas vagas **novas** com nota por regras �
 |---|---|
 | Remotive, RemoteOK, Himalayas | Remotas internacionais |
 | Arbeitnow | Europa |
+| Landing.jobs | Tecnologia em Portugal e Europa |
 | Gupy | Brasil |
 | RSS/Atom (`pesquisa.rss`) | Qualquer feed: job boards, páginas de carreira, alertas |
 | JSON (`pesquisa.ficheiros_json`) | Vagas vindas de outros scripts ou exports |
