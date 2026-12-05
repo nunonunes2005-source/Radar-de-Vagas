@@ -25,9 +25,19 @@
 {% block conteudo %}{% endblock %}
 </main>
 <script>
-// Botão "Candidatar-me": abre o anúncio e regista a candidatura de hoje.
+// Botão "Candidatar-me", em dois passos:
+// 1.º clique abre o anúncio (não regista nada);
+// 2.º clique, em "Já enviei a candidatura", regista a candidatura de hoje.
 async function candidatar(botao) {
-  if (botao.dataset.url) window.open(botao.dataset.url, "_blank", "noopener");
+  if (botao.dataset.passo !== "confirmar") {
+    if (botao.dataset.url) window.open(botao.dataset.url, "_blank", "noopener");
+    botao.dataset.passo = "confirmar";
+    botao.textContent = "Já enviei a candidatura ✓";
+    botao.title = "Carrega só depois de enviares a candidatura no site da vaga";
+    botao.classList.remove("lar");
+    botao.classList.add("sec");
+    return;
+  }
   botao.disabled = true;
   try {
     const r = await fetch("/api/vaga/" + botao.dataset.id + "/candidatar", {method: "POST"});
