@@ -326,3 +326,29 @@ def test_linkedin_pasta_eml_entra_no_radar(cfg, tmp_path):
     linhas = con.execute("SELECT titulo, url FROM vagas").fetchall()
     assert len(linhas) == 3
     assert all("linkedin.com/jobs/view/" in r["url"] for r in linhas)
+def test_relatorio_candidaturas(cfg):
+    from radar.web.app import criar_app
+    con = db.ligar(cfg["dados"]["base_dados"])
+    hoje = date.today()
+    ids = [db.adicionar_manual(con, f"QA Engineer {i}", f"Empresa {i}", "")[0] for i in range(4)]
+    db.mudar_etapa(con, ids[0], "aguardando_retorno", data=(hoje - timedelta(days=20)).isoformat())
+    db.mudar_etapa(con, ids[1], "aguardando_retorno", data=(hoje - timedelta(days=3)).isoformat())
+    db.mudar_etapa(con, ids[2], "aguardando_retorno", data=(hoje - timedelta(days=10)).isoformat())
+    db.mudar_etapa(con, ids[2], "em_triagem", data=(hoje - timedelta(days=6)).isoformat())
+    db.mudar_etapa(con, ids[3], "aguardando_retorno", data=(hoje - timedelta(days=30)).isoformat())
+    db.mudar_etapa(con, ids[3], "encerrada", com_retorno=False)
+    con.commit()
+
+    r = estatisticas.candidaturas(con)
+    assert r["resumo"] == {"enviadas": 4, "com_resposta": 1, "pct_resposta": 25, "a_aguardar": 2,
+                           "follow_up": 1, "sem_resposta_encerradas": 1, "dias_medio_resposta": 4}
+    assert [l["id"] for l in estatisticas.candidaturas(con, "follow_up")["linhas"]] == [ids[0]]
+    assert [l["id"] for l in estatisticas.candidaturas(con, "com_resposta")["linhas"]] == [ids[2]]
+
+    cli = criar_app(cfg).test_client()
+    pagina = cli.get("/candidaturas").get_data(as_text=True)
+    assert "Fazer follow-up" in pagina and "QA Engineer 0" in pagina
+    cli.post(f"/vaga/{ids[0]}/resposta", data={"tipo": "recusa"})
+    v = con.execute("SELECT etapa, retorno FROM vagas WHERE id=?", (ids[0],)).fetchone()
+    assert (v["etapa"], v["retorno"]) == ("encerrada", 1)
+    assert cli.post(f"/vaga/{ids[1]}/resposta", data={"tipo": "x"}).status_code == 400

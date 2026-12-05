@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block titulo %}Candidaturas — Radar de Vagas{% endblock %}
+{% block conteudo %}
+<div class="cabecalho">
+  <div>
+    <h1>Candida<span>turas</span></h1>
+    <p class="sub">As vagas a que te candidataste, há quanto tempo esperas e quem já respondeu.</p>
+  </div>
+  <form method="get">
+    <input type="hidden" name="filtro" value="{{ r.filtro }}">
+    <label class="campo" for="mes">Enviadas em</label>
+    <select id="mes" name="mes" onchange="this.form.submit()">
+      {% for m in meses %}<option value="{{ m }}" {{ 'selected' if m == r.mes }}>{{ nome_mes(m) }}</option>{% endfor %}
+    </select>
+  </form>
+</div>
+
+<section class="kpis">
+  <div class="kpi destaque"><div class="t">Enviadas</div><div class="n">{{ r.resumo.enviadas }}</div><div class="d">{{ r.nome_mes }}</div></div>
+  <div class="kpi"><div class="t">Com resposta</div><div class="n">{{ r.resumo.com_resposta }}</div>
+    <div class="d">{{ r.resumo.pct_resposta }}% das candidaturas{% if r.resumo.dias_medio_resposta is not none %} · resposta em {{ r.resumo.dias_medio_resposta }} dias, em média{% endif %}</div></div>
+  <div class="kpi"><div class="t">À espera de resposta</div><div class="n">{{ r.resumo.a_aguardar }}</div>
+    <div class="d">{{ r.resumo.sem_resposta_encerradas }} encerradas sem resposta</div></div>
+  <div class="kpi {{ 'alerta' if r.resumo.follow_up }}"><div class="t">Fazer follow-up</div><div class="n">{{ r.resumo.follow_up }}</div>
+    <div class="d">Sem resposta há {{ r.dias_follow_up }} dias ou mais</div></div>
+</section>
+
+<div class="separadores" style="margin-top:24px">
+  {% for cod, rot in filtros.items() %}
+    <a href="?filtro={{ cod }}&mes={{ r.mes }}" class="{{ 'ativo' if r.filtro == cod }}">{{ rot }}</a>
+  {% endfor %}
+  <a href="{{ url_for('exportar') }}" class="sec" style="margin-left:12px">Exportar CSV</a>
+</div>
+
+<div class="tabela"><table class="lista">
+  <tr><th>Empresa</th><th>Vaga</th><th>Enviada</th><th>Espera</th><th>Resposta</th><th>Etapa</th><th>Registar resposta</th></tr>
+  {% for v in r.linhas %}
+  <tr class="{{ 'follow' if v.follow_up }}">
+    <td>{{ v.empresa or '—' }}</td>
+    <td><a class="tit" href="{{ url_for('vaga', vid=v.id) }}">{{ v.titulo }}</a>
+      {% if v.url %}<div class="mono"><a href="{{ v.url }}" target="_blank" rel="noopener">anúncio ↗</a></div>{% endif %}</td>
+    <td class="mono">{{ v.candidatada_em|data }}</td>
+    <td class="mono">{% if v.dias is not none %}{{ v.dias }} dia{{ 's' if v.dias != 1 }}{% else %}—{% endif %}
+      {% if v.follow_up %}<div class="selo lar">follow-up</div>{% endif %}</td>
+    <td>{% if v.retorno %}<b>Sim</b>{% if v.resposta_em %}<div class="mono">{{ v.resposta_em|data }}{% if v.dias_resposta is not none %} · {{ v.dias_resposta }}d{% endif %}</div>{% endif %}
+        {% elif v.etapa == 'encerrada' %}Não <span class="mono">(encerrada)</span>{% else %}Ainda não{% endif %}</td>
+    <td><span class="selo {{ 'lar' if v.etapa in ('em_triagem','testes','entrevista','proposta') }}">{{ v.rotulo_etapa }}</span></td>
+    <td>
+      {% if v.a_aguardar %}
+      <form class="mini" method="post" action="{{ url_for('resposta', vid=v.id) }}">
+        <input type="hidden" name="voltar" value="{{ request.full_path }}">
+        <button class="btn" name="tipo" value="avancou" title="A empresa respondeu e o processo avançou">Avançou</button>
+        <button class="btn sec" name="tipo" value="recusa" title="A empresa respondeu com uma recusa">Recusa</button>
+        <button class="btn sec" name="tipo" value="sem_resposta" title="Desistir: encerrar sem resposta">Encerrar</button>
+      </form>
+      {% else %}
+        {% include "_etapa_form.html" %}
+      {% endif %}
+    </td>
+  </tr>
+  {% else %}
+  <tr><td colspan="7" class="mono">Nenhuma candidatura {{ 'neste filtro' if r.filtro != 'todas' else 'ainda' }}. Usa o botão “Candidatar-me” na página Vagas.</td></tr>
+  {% endfor %}
+</table></div>
+{% endblock %}

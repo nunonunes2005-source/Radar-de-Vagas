@@ -13,8 +13,9 @@
   <nav class="nav">
     <a href="{{ url_for('visao_geral') }}" class="{{ 'ativo' if pagina == 'visao' }}">Visão geral</a>
     <a href="{{ url_for('vagas') }}" class="{{ 'ativo' if pagina == 'vagas' }}">Vagas</a>
+    <a href="{{ url_for('candidaturas') }}" class="{{ 'ativo' if pagina == 'candidaturas' }}">Candidaturas</a>
     <button type="button" title="Tema claro/escuro"
-      onclick="document.documentElement.classList.toggle('escuro');localStorage.setItem('tema',document.documentElement.classList.contains('escuro')?'escuro':'claro')">◐</button>
+      onclick="document.documentElement.classList.toggle('escuro');localStorage.setItem('tema',document.documentElement.classList.contains('escuro')?'escuro':'claro')"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg></button>
   </nav>
 </header>
 <main>

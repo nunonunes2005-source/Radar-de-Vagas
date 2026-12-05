@@ -70,7 +70,7 @@
   <a class="btn sec" href="{{ url_for('exportar') }}">Exportar planilha (CSV)</a>
   <a class="btn sec" href="{{ url_for('vagas') }}">Ver novas do radar →</a>
 </div>
-<table class="lista">
+<div class="tabela"><table class="lista">
   <tr><th>Empresa</th><th>Vaga</th><th>Modelo</th><th>Candidatura</th><th>Etapa</th><th>Retorno</th><th>Atualizar</th></tr>
   {% for v in processos %}
   <tr>
@@ -85,5 +85,5 @@
   {% else %}
   <tr><td colspan="7" class="mono">Ainda não há candidaturas. Marca uma vaga como “Aguardando retorno” depois de te candidatares.</td></tr>
   {% endfor %}
-</table>
+</table></div>
 {% endblock %}

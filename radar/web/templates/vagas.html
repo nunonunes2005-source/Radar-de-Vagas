@@ -55,7 +55,7 @@
   </form>
 </details>
 
-<table class="lista">
+<div class="tabela"><table class="lista">
   <tr><th>Match</th><th>Vaga</th><th>Empresa</th><th>Modelo</th><th>Local</th><th>Vista</th><th>Etapa</th></tr>
   {% for v in vagas %}
   <tr>
@@ -76,5 +76,5 @@
   {% else %}
   <tr><td colspan="7" class="mono">Nenhuma vaga com estes filtros. Corre <code>python -m radar executar</code> para atualizar.</td></tr>
   {% endfor %}
-</table>
+</table></div>
 {% endblock %}
