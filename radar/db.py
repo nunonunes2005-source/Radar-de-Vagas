@@ -72,6 +72,7 @@ COLUNAS_NOVAS = {
     "match_regras": "INTEGER",
     "ia_resumo": "TEXT",
     "ia_detalhes": "TEXT",
+    "carta": "TEXT",
 }
 
 
@@ -183,6 +184,17 @@ def mudar_etapa(con, vid: int, etapa: str, data: str | None = None,
                 (etapa, etapa_max, candidatada_em, retorno, agora(), vid))
     con.execute("INSERT INTO historico (vaga_id, etapa, data, nota) VALUES (?,?,?,?)",
                 (vid, etapa, data, nota))
+
+
+def candidatar(con, vid: int) -> bool:
+    """Regista que te candidataste hoje. Devolve False se já estava candidatada."""
+    linha = con.execute("SELECT etapa FROM vagas WHERE id=?", (vid,)).fetchone()
+    if linha is None:
+        raise KeyError(f"Vaga {vid} não existe")
+    if linha["etapa"] in E.CANDIDATADA:
+        return False
+    mudar_etapa(con, vid, "aguardando_retorno", nota="candidatura enviada pelo dashboard")
+    return True
 
 
 def adicionar_manual(con, titulo: str, empresa: str, url: str, local: str = "",

@@ -47,6 +47,11 @@ Etapas: `nova`, `descartada`, `a_candidatar`, `aguardando_retorno`, `em_triagem`
 
 Tudo isto também se faz no dashboard (mudar etapa, notas, adicionar vaga, verificar, exportar CSV).
 
+### Candidatar-me pelo dashboard
+
+* **Candidatar-me ↗** (na lista de vagas e na página de cada vaga): abre o anúncio noutro separador para submeteres a candidatura no site da empresa e, no mesmo clique, regista a vaga como "Aguardando retorno" com a data de hoje. O envio em si continua a ser feito por ti: cada empresa usa o seu formulário e as plataformas não permitem candidaturas automáticas.
+* **Carta de apresentação ✦** (na página da vaga, com a IA ligada): o Claude escreve uma carta à medida do anúncio a partir do teu `cv.md`, sem inventar experiência. Fica guardada na vaga, com um botão para copiar. Revê-a sempre antes de enviar.
+
 ### Agendar às 08:00 com o sistema (recomendado)
 
 Linux/macOS (`crontab -e`):

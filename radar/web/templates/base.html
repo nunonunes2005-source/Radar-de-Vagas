@@ -23,5 +23,32 @@
 {% endwith %}
 {% block conteudo %}{% endblock %}
 </main>
+<script>
+// Botão "Candidatar-me": abre o anúncio e regista a candidatura de hoje.
+async function candidatar(botao) {
+  if (botao.dataset.url) window.open(botao.dataset.url, "_blank", "noopener");
+  botao.disabled = true;
+  try {
+    const r = await fetch("/api/vaga/" + botao.dataset.id + "/candidatar", {method: "POST"});
+    if (!r.ok) throw new Error(r.status);
+    const d = await r.json();
+    const selo = document.createElement("span");
+    selo.className = "selo lar";
+    selo.textContent = d.rotulo + " ✓";
+    const sel = botao.parentElement.querySelector('select[name="etapa"]');
+    if (sel) sel.value = d.etapa;
+    botao.replaceWith(selo);
+  } catch (e) {
+    botao.disabled = false;
+    alert("Não foi possível registar a candidatura (" + e.message + ").");
+  }
+}
+function copiarCarta() {
+  const t = document.getElementById("texto-carta");
+  navigator.clipboard.writeText(t.value).then(() => {
+    document.getElementById("copiada").textContent = "Copiada ✓";
+  });
+}
+</script>
 </body>
 </html>

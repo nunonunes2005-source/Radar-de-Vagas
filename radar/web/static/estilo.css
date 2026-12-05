@@ -115,6 +115,9 @@ details.add { margin-bottom: 14px; }
 details.add summary { cursor: pointer; font-weight: 700; font-size: 12px; }
 details.add form { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
 
+.btn.lar, button.btn.lar { background: var(--laranja); color: #111; border-color: var(--laranja); }
+button.candidatar { margin-bottom: 6px; }
+.acoes { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
 .ia { font-size: 12px; margin: 3px 0; }
 .ia-cartao { border-left: 4px solid var(--laranja); margin-bottom: 14px; }
 .ia-cartao p { margin: 4px 0 10px; }
