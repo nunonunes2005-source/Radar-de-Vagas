@@ -61,6 +61,9 @@ relatorio:
 dados:
   base_dados: radar.db
 
+candidaturas:
+  dias_follow_up: 14   # sem resposta há N dias → marcada para follow-up
+
 # Avaliação do match com o Claude (opcional). Precisa de credenciais da API:
 #   ant auth login        (ou define a variável ANTHROPIC_API_KEY)
 # e de um ficheiro com o teu CV em texto/Markdown.

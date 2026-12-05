@@ -71,6 +71,21 @@ def cmd_vagas(args, cfg):
               f"{v['empresa'][:22]:<22} {v['url']}")
 
 
+def cmd_candidaturas(args, cfg):
+    from . import estatisticas
+    r = estatisticas.candidaturas(_con(cfg), args.filtro)
+    t = r["resumo"]
+    media = f" · resposta em {t['dias_medio_resposta']} dias, em média" if t["dias_medio_resposta"] is not None else ""
+    print(f"Enviadas {t['enviadas']} · com resposta {t['com_resposta']} ({t['pct_resposta']}%){media} · "
+          f"à espera {t['a_aguardar']} · follow-up {t['follow_up']}")
+    for l in r["linhas"]:
+        resp = "sim" if l["retorno"] else ("não (encerrada)" if l["etapa"] == "encerrada" else "ainda não")
+        alerta = "  ⚠ follow-up" if l["follow_up"] else ""
+        dias = f"{l['dias']}d" if l["dias"] is not None else "—"
+        print(f"#{l['id']:<5} {(l['candidatada_em'] or '—'):<10} {dias:>5}  {l['rotulo_etapa']:<20} "
+              f"resposta: {resp:<16} {l['titulo'][:40]:<40} {l['empresa'][:22]}{alerta}")
+
+
 def cmd_etapa(args, cfg):
     con = _con(cfg)
     db.mudar_etapa(con, args.id, args.etapa, data=args.data,
@@ -173,6 +188,11 @@ def main(argv=None):
     s.add_argument("--min", type=int, default=0)
     s.add_argument("--limite", type=int, default=30)
     s.set_defaults(f=cmd_vagas)
+
+    s = sub.add_parser("candidaturas", help="relatório das candidaturas enviadas e respostas")
+    s.add_argument("--filtro", default="todas",
+                   choices=["todas", "com_resposta", "sem_resposta", "follow_up"])
+    s.set_defaults(f=cmd_candidaturas)
 
     s = sub.add_parser("etapa", help="muda a etapa de uma vaga")
     s.add_argument("id", type=int)

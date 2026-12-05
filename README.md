@@ -39,6 +39,7 @@ python -m radar -c demo.yaml dashboard      # http://127.0.0.1:8000
 | `python -m radar etapa 42 encerrada --sem-retorno` | Encerra sem resposta da empresa |
 | `python -m radar adicionar --titulo "Product Designer" --empresa X --url ... --etapa aguardando_retorno` | Regista uma vaga encontrada à mão (LinkedIn, Indeed, indicação) |
 | `python -m radar verificar <url ou empresa cargo>` | "Já me candidatei a isto?" |
+| `python -m radar candidaturas [--filtro follow_up]` | Relatório das candidaturas enviadas: dias de espera, respostas, follow-ups |
 | `python -m radar exportar planilha.csv` / `importar planilha.csv` | Edita as candidaturas no Excel/Sheets e volta a importar |
 | `python -m radar dashboard` | Abre o site de acompanhamento |
 | `python -m radar agendar` | Fica a correr e executa o radar todos os dias à hora do config |
@@ -50,6 +51,7 @@ Tudo isto também se faz no dashboard (mudar etapa, notas, adicionar vaga, verif
 ### Candidatar-me pelo dashboard
 
 * **Candidatar-me ↗** (na lista de vagas e na página de cada vaga): abre o anúncio noutro separador para submeteres a candidatura no site da empresa e, no mesmo clique, regista a vaga como "Aguardando retorno" com a data de hoje. O envio em si continua a ser feito por ti: cada empresa usa o seu formulário e as plataformas não permitem candidaturas automáticas.
+* **Candidaturas** (separador no topo): todas as vagas a que te candidataste, com a data de envio, os dias de espera, se houve resposta e quando, e o tempo médio de resposta. As que estão sem resposta há 14 dias ou mais aparecem marcadas para **follow-up** (muda o prazo em `candidaturas: dias_follow_up` no config). Os botões **Avançou**, **Recusa** e **Encerrar** registam a resposta num clique.
 * **Carta de apresentação ✦** (na página da vaga, com a IA ligada): o Claude escreve uma carta à medida do anúncio a partir do teu `cv.md`, sem inventar experiência. Fica guardada na vaga, com um botão para copiar. Revê-a sempre antes de enviar.
 
 ### Agendar às 08:00 com o sistema (recomendado)

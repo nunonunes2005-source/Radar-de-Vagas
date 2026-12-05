@@ -61,6 +61,42 @@ def criar_app(cfg: dict) -> Flask:
                                nome_mes=estatisticas.nome_mes, processos=processos,
                                hoje=date.today().isoformat(), pagina="visao")
 
+    @app.get("/candidaturas")
+    def candidaturas():
+        filtro = request.args.get("filtro", "todas")
+        if filtro not in estatisticas.FILTROS_CANDIDATURAS:
+            filtro = "todas"
+        meses = estatisticas.meses_disponiveis(con())
+        mes = request.args.get("mes") or estatisticas.TODOS
+        if mes not in meses:
+            mes = estatisticas.TODOS
+        r = estatisticas.candidaturas(con(), filtro, mes,
+                                      cfg.get("candidaturas", {}).get("dias_follow_up", 14))
+        return render_template("candidaturas.html", r=r, meses=meses,
+                               nome_mes=estatisticas.nome_mes,
+                               filtros=estatisticas.FILTROS_CANDIDATURAS,
+                               hoje=date.today().isoformat(), pagina="candidaturas")
+
+    @app.post("/vaga/<int:vid>/resposta")
+    def resposta(vid):
+        """Botões rápidos da página Candidaturas."""
+        tipo = request.form.get("tipo")
+        acoes = {"avancou": ("em_triagem", None), "recusa": ("encerrada", True),
+                 "sem_resposta": ("encerrada", False)}
+        if tipo not in acoes:
+            abort(400)
+        etapa, com_retorno = acoes[tipo]
+        try:
+            db.mudar_etapa(con(), vid, etapa, com_retorno=com_retorno,
+                           nota={"avancou": "respondeu: avançou", "recusa": "respondeu: recusa",
+                                 "sem_resposta": "encerrada sem resposta"}[tipo])
+        except KeyError:
+            abort(404)
+        con().commit()
+        flash(f"Vaga #{vid} atualizada: {E.ROTULO[etapa]}"
+              + (" (sem resposta)" if com_retorno is False else ""))
+        return redirect(request.form.get("voltar") or url_for("candidaturas"))
+
     @app.get("/vagas")
     def vagas():
         q = request.args.get("q", "").strip()
