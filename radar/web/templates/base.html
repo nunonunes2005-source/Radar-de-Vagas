@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block titulo %}Radar de Vagas{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='estilo.css') }}">
+<script>if (localStorage.getItem('tema') === 'escuro') document.documentElement.classList.add('escuro');</script>
+</head>
+<body>
+<header class="topo">
+  <a class="marca" href="{{ url_for('visao_geral') }}"><span class="ini">{{ perfil.iniciais }}</span>{{ perfil.nome }}</a>
+  <nav class="nav">
+    <a href="{{ url_for('visao_geral') }}" class="{{ 'ativo' if pagina == 'visao' }}">Visão geral</a>
+    <a href="{{ url_for('vagas') }}" class="{{ 'ativo' if pagina == 'vagas' }}">Vagas</a>
+    <button type="button" title="Tema claro/escuro"
+      onclick="document.documentElement.classList.toggle('escuro');localStorage.setItem('tema',document.documentElement.classList.contains('escuro')?'escuro':'claro')">◐</button>
+  </nav>
+</header>
+<main>
+{% with msgs = get_flashed_messages(with_categories=true) %}
+  {% for cat, m in msgs %}<div class="aviso {{ cat }}">{{ m }}</div>{% endfor %}
+{% endwith %}
+{% block conteudo %}{% endblock %}
+</main>
+</body>
+</html>

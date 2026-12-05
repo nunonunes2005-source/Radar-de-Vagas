@@ -1,0 +1,58 @@
+# Radar de Vagas — configuração. Copia para config.yaml (python -m radar iniciar).
+
+perfil:
+  nome: "O meu nome"
+  iniciais: "MN"
+  # Cargos que procuras (contam 40 pontos se aparecerem no título)
+  cargos_alvo:
+    - product designer
+    - designer de produto
+    - ux designer
+    - product design lead
+  # Palavras de senioridade (10 pontos se no título)
+  senioridade: [senior, sênior, sr, staff, lead, principal, especialista]
+  # Competências procuradas no título/descrição/tags (até 25 pontos)
+  competencias: [figma, design system, ux research, prototipagem, prototyping,
+                 b2b, saas, acessibilidade, accessibility, discovery]
+  # Vagas com estes termos no título são ignoradas
+  excluir: [estágio, estagio, intern, internship, junior, júnior, jr, graphic designer,
+            designer gráfico, motion designer]
+  # remoto | hibrido | presencial  (15 pontos se coincidir)
+  modelos_trabalho: [remoto, hibrido]
+  # Locais aceites (10 pontos). Vagas remotas "Worldwide" também contam.
+  localizacoes: [Portugal, Lisboa, Porto, Brasil, Brazil, Europe, Europa, EMEA, LATAM]
+  # Só entram no relatório vagas com match >= a este valor
+  match_minimo: 45
+
+pesquisa:
+  termos: [product designer, ux designer, designer de produto]
+  fontes:
+    remotive: true     # vagas remotas internacionais
+    remoteok: true     # vagas remotas internacionais
+    arbeitnow: true    # Europa
+    himalayas: true    # remotas internacionais
+    gupy: true         # Brasil
+  # Feeds RSS/Atom extra (ex.: alertas de job boards, Google Alerts, feeds de empresas)
+  rss: []
+  # Ficheiros JSON com vagas (formato em exemplos/vagas_exemplo.json)
+  ficheiros_json: []
+  dias_maximos: 30        # ignora vagas publicadas há mais de N dias
+  dias_republicacao: 7    # reaparecer após N dias = "republicada"
+
+agendamento:
+  hora: "08:00"
+
+relatorio:
+  pasta: relatorios
+  maximo_vagas: 50
+  email:
+    ativo: false
+    smtp_host: smtp.gmail.com
+    smtp_porta: 587
+    utilizador: o.teu.email@exemplo.com
+    senha_env: RADAR_SMTP_SENHA   # a senha vem desta variável de ambiente
+    de: o.teu.email@exemplo.com
+    para: o.teu.email@exemplo.com
+
+dados:
+  base_dados: radar.db

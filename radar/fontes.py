@@ -1,0 +1,209 @@
+"""Fontes de vagas.
+
+Cada fonte devolve uma lista de dicionários com o formato:
+    fonte, id_externo, titulo, empresa, local, modelo (opcional), url,
+    descricao, tags (lista), publicada_em (AAAA-MM-DD ou None)
+
+Só são usadas APIs públicas / feeds abertos. O LinkedIn e o Indeed não têm API
+pública de pesquisa e proíbem scraping; para essas vagas usa os alertas por
+RSS/e-mail ou `radar adicionar` (ver README).
+"""
+from __future__ import annotations
+
+import json
+import logging
+import xml.etree.ElementTree as ET
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
+from pathlib import Path
+
+import requests
+
+from .texto import contem, normalizar, sem_html
+
+log = logging.getLogger("radar.fontes")
+UA = {"User-Agent": "RadarDeVagas/1.0 (+uso pessoal)"}
+TIMEOUT = 25
+
+
+def _data(valor) -> str | None:
+    if valor in (None, ""):
+        return None
+    try:
+        if isinstance(valor, (int, float)):
+            if valor > 1e12:  # milissegundos
+                valor /= 1000
+            return datetime.fromtimestamp(valor, tz=timezone.utc).date().isoformat()
+        s = str(valor).strip()
+        if s.isdigit():
+            return _data(int(s))
+        try:
+            return datetime.fromisoformat(s.replace("Z", "+00:00")).date().isoformat()
+        except ValueError:
+            return parsedate_to_datetime(s).date().isoformat()
+    except Exception:  # noqa: BLE001 - formatos de data imprevisíveis
+        return None
+
+
+def _get(url: str, **params):
+    r = requests.get(url, params=params or None, headers=UA, timeout=TIMEOUT)
+    r.raise_for_status()
+    return r
+
+
+def _corresponde(vaga: dict, termos: list[str]) -> bool:
+    texto = normalizar(f"{vaga['titulo']} {' '.join(vaga.get('tags') or [])}")
+    return any(contem(texto, t) for t in termos)
+
+
+# --------------------------------------------------------------------------- #
+def remotive(termos):
+    for termo in termos:
+        dados = _get("https://remotive.com/api/remote-jobs", search=termo).json()
+        for j in dados.get("jobs", []):
+            yield {
+                "fonte": "remotive", "id_externo": str(j["id"]),
+                "titulo": j.get("title", ""), "empresa": j.get("company_name", ""),
+                "local": j.get("candidate_required_location", ""), "modelo": "remoto",
+                "url": j.get("url", ""), "descricao": sem_html(j.get("description")),
+                "tags": j.get("tags") or [], "publicada_em": _data(j.get("publication_date")),
+            }
+
+
+def remoteok(termos):
+    dados = _get("https://remoteok.com/api").json()
+    for j in dados:
+        if not isinstance(j, dict) or "position" not in j:
+            continue  # primeiro elemento é o aviso legal
+        v = {
+            "fonte": "remoteok", "id_externo": str(j.get("id")),
+            "titulo": j.get("position", ""), "empresa": j.get("company", ""),
+            "local": j.get("location", ""), "modelo": "remoto",
+            "url": j.get("url", ""), "descricao": sem_html(j.get("description")),
+            "tags": j.get("tags") or [], "publicada_em": _data(j.get("date")),
+        }
+        if _corresponde(v, termos):
+            yield v
+
+
+def arbeitnow(termos, paginas: int = 3):
+    for pagina in range(1, paginas + 1):
+        dados = _get("https://www.arbeitnow.com/api/job-board-api", page=pagina).json()
+        for j in dados.get("data", []):
+            v = {
+                "fonte": "arbeitnow", "id_externo": j.get("slug", ""),
+                "titulo": j.get("title", ""), "empresa": j.get("company_name", ""),
+                "local": j.get("location", ""),
+                "modelo": "remoto" if j.get("remote") else None,
+                "url": j.get("url", ""), "descricao": sem_html(j.get("description")),
+                "tags": (j.get("tags") or []) + (j.get("job_types") or []),
+                "publicada_em": _data(j.get("created_at")),
+            }
+            if _corresponde(v, termos):
+                yield v
+        if not dados.get("links", {}).get("next"):
+            break
+
+
+def himalayas(termos):
+    for termo in termos:
+        dados = _get("https://himalayas.app/jobs/api/search", q=termo).json()
+        for j in dados.get("jobs", []):
+            local = ", ".join(j.get("locationRestrictions") or []) or "Worldwide"
+            yield {
+                "fonte": "himalayas",
+                "id_externo": str(j.get("guid") or j.get("applicationLink")),
+                "titulo": j.get("title", ""), "empresa": j.get("companyName", ""),
+                "local": local, "modelo": "remoto",
+                "url": j.get("applicationLink") or j.get("guid", ""),
+                "descricao": sem_html(j.get("description") or j.get("excerpt")),
+                "tags": (j.get("categories") or []) + (j.get("seniority") or []),
+                "publicada_em": _data(j.get("pubDate")),
+            }
+
+
+_GUPY_MODELO = {"remote": "remoto", "hybrid": "hibrido", "on-site": "presencial"}
+
+
+def gupy(termos):
+    for termo in termos:
+        dados = _get("https://portal.api.gupy.io/api/job",
+                     name=termo, offset=0, limit=100).json()
+        for j in dados.get("data", []):
+            local = ", ".join(x for x in (j.get("city"), j.get("state"), j.get("country")) if x)
+            yield {
+                "fonte": "gupy", "id_externo": str(j.get("id")),
+                "titulo": j.get("name", ""), "empresa": j.get("careerPageName", ""),
+                "local": local,
+                "modelo": _GUPY_MODELO.get(j.get("workplaceType"))
+                or ("remoto" if j.get("isRemoteWork") else None),
+                "url": j.get("jobUrl", ""), "descricao": sem_html(j.get("description")),
+                "tags": [], "publicada_em": _data(j.get("publishedDate")),
+            }
+
+
+def rss(url: str, termos):
+    raiz = ET.fromstring(_get(url).content)
+    itens = raiz.iter("item")
+    atom = "{http://www.w3.org/2005/Atom}"
+    itens = list(itens) or list(raiz.iter(f"{atom}entry"))
+    for it in itens:
+        def campo(nome):
+            el = it.find(nome) if it.find(nome) is not None else it.find(atom + nome)
+            return (el.text or "").strip() if el is not None and el.text else ""
+        link = campo("link")
+        if not link:
+            el = it.find(atom + "link")
+            link = el.get("href", "") if el is not None else ""
+        titulo = campo("title")
+        empresa = ""
+        # Muitos feeds usam "Cargo at Empresa" / "Cargo - Empresa"
+        for sep in (" at ", " na ", " em ", " - ", " | "):
+            if sep in titulo:
+                titulo, empresa = (s.strip() for s in titulo.split(sep, 1))
+                break
+        v = {
+            "fonte": "rss", "id_externo": campo("guid") or campo("id") or link,
+            "titulo": titulo, "empresa": empresa, "local": "", "modelo": None,
+            "url": link,
+            "descricao": sem_html(campo("description") or campo("summary") or campo("content")),
+            "tags": [], "publicada_em": _data(campo("pubDate") or campo("updated")),
+        }
+        if _corresponde(v, termos):
+            yield v
+
+
+def ficheiro_json(caminho: str, termos):
+    """Lista de vagas num ficheiro JSON (útil para testes, exports ou scrapers próprios)."""
+    for j in json.loads(Path(caminho).read_text(encoding="utf-8")):
+        v = {"fonte": j.get("fonte", "json"), "local": "", "modelo": None,
+             "descricao": "", "tags": [], "publicada_em": None, **j}
+        v["id_externo"] = str(v.get("id_externo") or v.get("url"))
+        if _corresponde(v, termos):
+            yield v
+
+
+FONTES = {"remotive": remotive, "remoteok": remoteok, "arbeitnow": arbeitnow,
+          "himalayas": himalayas, "gupy": gupy}
+
+
+def recolher(cfg: dict) -> tuple[list[dict], dict[str, str]]:
+    """Corre todas as fontes ativas. Devolve (vagas, erros_por_fonte)."""
+    pesquisa = cfg["pesquisa"]
+    termos = pesquisa["termos"]
+    tarefas = [(nome, lambda f=f: f(termos))
+               for nome, f in FONTES.items() if pesquisa["fontes"].get(nome)]
+    tarefas += [(f"rss:{u}", lambda u=u: rss(u, termos)) for u in pesquisa.get("rss") or []]
+    tarefas += [(f"json:{Path(p).name}", lambda p=p: ficheiro_json(p, termos))
+                for p in pesquisa.get("ficheiros_json") or []]
+
+    vagas, erros = [], {}
+    for nome, tarefa in tarefas:
+        try:
+            encontradas = [v for v in tarefa() if v.get("titulo") and v.get("url")]
+            log.info("%-12s %3d vagas", nome, len(encontradas))
+            vagas.extend(encontradas)
+        except Exception as exc:  # noqa: BLE001 - uma fonte em baixo não pára o radar
+            log.warning("Fonte %s falhou: %s", nome, exc)
+            erros[nome] = str(exc)[:200]
+    return vagas, erros

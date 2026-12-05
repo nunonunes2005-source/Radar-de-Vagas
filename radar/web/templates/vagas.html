@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block titulo %}Vagas — Radar de Vagas{% endblock %}
+{% block conteudo %}
+<div class="cabecalho">
+  <div>
+    <h1>Va<span>gas</span></h1>
+    <p class="sub">O que o radar encontrou, com estimativa de match ao teu perfil. Decide o que avança.</p>
+  </div>
+  <form method="get" action="{{ url_for('verificar') }}">
+    <label class="campo" for="vq">Já me candidatei?</label>
+    <input id="vq" name="q" placeholder="URL ou empresa + cargo" size="28">
+    <button class="btn" type="submit">Verificar</button>
+  </form>
+</div>
+
+<div class="separadores">
+  {% set sep = [('nova','Novas'), ('a_candidatar','A candidatar'), ('aguardando_retorno','Aguardando'),
+                ('em_triagem','Triagem'), ('testes','Testes'), ('entrevista','Entrevista'),
+                ('proposta','Proposta'), ('encerrada','Encerradas'), ('descartada','Descartadas'), ('todas','Todas')] %}
+  {% for cod, rot in sep %}
+    <a href="?etapa={{ cod }}" class="{{ 'ativo' if etapa == cod }}">{{ rot }}
+      {% if cod != 'todas' %}<span class="mono">{{ contagens.get(cod, 0) }}</span>{% endif %}</a>
+  {% endfor %}
+</div>
+
+<form class="filtros" method="get">
+  <input type="hidden" name="etapa" value="{{ etapa }}">
+  <div><label class="campo">Pesquisar</label><input name="q" value="{{ q }}" placeholder="cargo, empresa, local"></div>
+  <div><label class="campo">Match mínimo</label><input type="number" name="min" min="0" max="100" value="{{ minimo }}" style="width:80px"></div>
+  <div><label class="campo">Modelo</label>
+    <select name="modelo"><option value="">Todos</option>
+      {% for k, r in ROTULO_MODELO.items() if k != 'desconhecido' %}<option value="{{ k }}" {{ 'selected' if modelo == k }}>{{ r }}</option>{% endfor %}
+    </select></div>
+  <div><label class="campo">Ordenar</label>
+    <select name="ordem">
+      {% for k, r in [('match','Match'),('recentes','Mais recentes'),('atualizadas','Atualizadas'),('empresa','Empresa')] %}
+      <option value="{{ k }}" {{ 'selected' if ordem == k }}>{{ r }}</option>{% endfor %}
+    </select></div>
+  <button class="btn" type="submit">Filtrar</button>
+</form>
+
+<details class="add">
+  <summary>+ Adicionar vaga manualmente (LinkedIn, Indeed, indicação…)</summary>
+  <form method="post" action="{{ url_for('adicionar') }}">
+    <input name="titulo" placeholder="Cargo *" required>
+    <input name="empresa" placeholder="Empresa *" required>
+    <input name="url" placeholder="URL" size="30">
+    <input name="local" placeholder="Local">
+    <select name="modelo"><option value="">Modelo</option>
+      {% for k, r in ROTULO_MODELO.items() if k != 'desconhecido' %}<option value="{{ k }}">{{ r }}</option>{% endfor %}</select>
+    <select name="etapa">
+      {% for cod in ['nova'] + FUNIL %}<option value="{{ cod }}">{{ ROTULO[cod] }}</option>{% endfor %}</select>
+    <input type="date" name="data" value="{{ hoje }}">
+    <button class="btn" type="submit">Adicionar</button>
+  </form>
+</details>
+
+<table class="lista">
+  <tr><th>Match</th><th>Vaga</th><th>Empresa</th><th>Modelo</th><th>Local</th><th>Vista</th><th>Etapa</th></tr>
+  {% for v in vagas %}
+  <tr>
+    <td><span class="match {{ 'alto' if v.match >= 70 }}">{{ v.match }}%</span></td>
+    <td>
+      <a class="tit" href="{{ url_for('vaga', vid=v.id) }}">{{ v.titulo }}</a>
+      {% if v.republicada_em %} <span class="selo">Republicada</span>{% endif %}
+      {% if v.candidatada_em %} <span class="selo lar">Já candidatado</span>{% endif %}
+      <div class="mono">{{ json.loads(v.motivos)|join(' · ') }}</div>
+    </td>
+    <td>{{ v.empresa or '—' }}</td>
+    <td>{{ ROTULO_MODELO.get(v.modelo, '—') }}</td>
+    <td>{{ v.local or '—' }}</td>
+    <td class="mono">{{ v.primeira_vez|data }}<br>{{ v.fonte }}</td>
+    <td>{% include "_etapa_form.html" %}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="7" class="mono">Nenhuma vaga com estes filtros. Corre <code>python -m radar executar</code> para atualizar.</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}

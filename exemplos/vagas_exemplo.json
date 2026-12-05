@@ -1,0 +1,19 @@
+[
+  {"fonte": "exemplo", "id_externo": "ex-1", "titulo": "Senior Product Designer",
+   "empresa": "Nébula Pay", "local": "Lisboa, Portugal", "modelo": "hibrido",
+   "url": "https://exemplo.invalid/1", "publicada_em": null,
+   "descricao": "Design system em Figma, UX research e prototipagem para produto B2B SaaS.",
+   "tags": ["figma", "design system"]},
+  {"fonte": "exemplo", "id_externo": "ex-2", "titulo": "Product Designer Sênior (Remoto)",
+   "empresa": "Pomar Bank", "local": "Brasil", "url": "https://exemplo.invalid/2",
+   "descricao": "Vaga 100% remota. Discovery, acessibilidade e Figma."},
+  {"fonte": "exemplo", "id_externo": "ex-3", "titulo": "Junior UX Designer",
+   "empresa": "Orbita Labs", "local": "Porto", "url": "https://exemplo.invalid/3",
+   "descricao": "Estágio profissional."},
+  {"fonte": "exemplo", "id_externo": "ex-4", "titulo": "Staff Product Designer",
+   "empresa": "Farol Cloud", "local": "Berlin, Germany", "url": "https://exemplo.invalid/4",
+   "descricao": "On-site role in our Berlin office. Figma, design systems."},
+  {"fonte": "outra", "id_externo": "x-99", "titulo": "Senior Product Designer",
+   "empresa": "Nébula Pay Lda", "local": "Lisboa", "url": "https://outro.invalid/99",
+   "descricao": "Mesma vaga publicada noutro site."}
+]

@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block titulo %}{{ v.titulo }} — Radar de Vagas{% endblock %}
+{% block conteudo %}
+<p><a href="{{ url_for('vagas') }}" class="mono">← Vagas</a></p>
+<div class="cabecalho">
+  <div>
+    <h1 style="font-size:36px">{{ v.titulo }}</h1>
+    <p class="sub">{{ v.empresa or '—' }} · {{ v.local or 'local não indicado' }} · {{ ROTULO_MODELO.get(v.modelo, '—') }}</p>
+  </div>
+  <div class="kpi destaque" style="min-width:150px"><div class="t">Match</div><div class="n">{{ v.match }}%</div>
+    <div class="d">{{ json.loads(v.motivos)|join(' · ') }}</div></div>
+</div>
+
+<div class="grelha2">
+  <div class="cartao">
+    <p>{% if v.url %}<a class="btn" href="{{ v.url }}" target="_blank" rel="noopener">Abrir anúncio ↗</a>{% endif %}
+       <span class="selo {{ 'lar' if v.etapa in ('em_triagem','testes','entrevista','proposta') }}">{{ ROTULO[v.etapa] }}</span>
+       {% if v.republicada_em %}<span class="selo">Republicada em {{ v.republicada_em|data }}</span>{% endif %}</p>
+    <div class="descricao">{{ v.descricao or 'Sem descrição.' }}</div>
+  </div>
+  <div>
+    <div class="cartao">
+      <label class="campo">Mudar etapa</label>
+      {% include "_etapa_form.html" %}
+      <p class="mono">Candidatura: {{ v.candidatada_em|data }} · Retorno: {{ 'sim' if v.retorno else 'não' }}</p>
+    </div>
+    <div class="cartao" style="margin-top:10px">
+      <form method="post" action="{{ url_for('notas', vid=v.id) }}">
+        <label class="campo">Notas (CV usado, contactos, próximos passos)</label>
+        <textarea name="notas" rows="6" style="width:100%">{{ v.notas }}</textarea>
+        <button class="btn" type="submit" style="margin-top:6px">Guardar</button>
+      </form>
+    </div>
+    <div class="cartao" style="margin-top:10px">
+      <label class="campo">Histórico</label>
+      {% for h in hist %}<div class="etapa"><div class="l"><span>{{ ROTULO.get(h.etapa, h.etapa) }}{% if h.nota %} — {{ h.nota }}{% endif %}</span><b>{{ h.data|data }}</b></div></div>
+      {% else %}<p class="mono">Sem alterações.</p>{% endfor %}
+      <label class="campo" style="margin-top:14px">Visto em</label>
+      {% for r in refs %}<div class="mono">{{ r.fonte }} — {% if r.url %}<a href="{{ r.url }}" target="_blank" rel="noopener">link</a>{% endif %}</div>{% endfor %}
+      <div class="mono">1.ª vez {{ v.primeira_vez|data }} · última {{ v.ultima_vez|data }} · {{ v.vezes_vista }}×</div>
+    </div>
+  </div>
+</div>
+{% endblock %}

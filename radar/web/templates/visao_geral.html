@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block conteudo %}
+<div class="cabecalho">
+  <div>
+    <h1>Radar de <span>Vagas</span></h1>
+    <p class="sub">Veja o volume de candidaturas, os retornos e onde cada vaga está no processo.</p>
+  </div>
+  <form method="get">
+    <label class="campo" for="mes">Mês de referência</label>
+    <select id="mes" name="mes" onchange="this.form.submit()">
+      {% for m in meses %}<option value="{{ m }}" {{ 'selected' if m == r.mes }}>{{ nome_mes(m) }}</option>{% endfor %}
+    </select>
+    <div class="mono" style="margin-top:6px">Sincronizado em<br>{{ r.sincronizado|data }}</div>
+  </form>
+</div>
+
+<section class="kpis">
+  <div class="kpi destaque"><div class="t">Candidaturas</div><div class="n">{{ r.kpis.candidaturas }}</div><div class="d">{{ r.nome_mes }}</div></div>
+  <div class="kpi"><div class="t">Com retorno</div><div class="n">{{ r.kpis.com_retorno }}</div><div class="d">{{ r.kpis.pct_retorno }}% das candidaturas</div></div>
+  <div class="kpi"><div class="t">Avançaram</div><div class="n">{{ r.kpis.avancaram }}</div><div class="d">Teste, entrevista ou proposta</div></div>
+  <div class="kpi"><div class="t">Em andamento</div><div class="n">{{ r.kpis.andamento }}</div><div class="d">Triagem ou etapa posterior</div></div>
+</section>
+
+<section class="paineis">
+  <div class="painel">
+    <h3>Volume por mês</h3>
+    <div class="d">Candidaturas com data registada</div>
+    <div class="grafico">
+      {% for v in r.volume %}
+      <a class="mes {{ 'atual' if v.atual }}" href="?mes={{ v.mes }}" title="{{ nome_mes(v.mes) }}">
+        <div class="barras">
+          <div class="barra c" style="height:{{ v.h_cand }}%"><span>{{ v.candidaturas }}</span></div>
+          <div class="barra r" style="height:{{ v.h_ret }}%"><span>{{ v.retorno }}</span></div>
+        </div>
+      </a>
+      {% endfor %}
+    </div>
+    <div class="rotulos mono">{% for v in r.volume %}<div>{{ v.rotulo }}</div>{% endfor %}</div>
+    <div class="legenda mono"><span><i style="background:var(--laranja)"></i>Candidaturas</span><span><i style="background:var(--texto)"></i>Com retorno</span></div>
+  </div>
+
+  <div class="painel">
+    <h3>Etapa atual</h3>
+    <div class="d">{{ r.nome_mes }}</div>
+    {% for e in r.etapas %}
+    <div class="etapa {{ 'zero' if e.n == 0 }} {{ 'ativa' if e.codigo in ('em_triagem','testes','entrevista','proposta') }}">
+      <div class="l"><span>{{ e.rotulo }}</span><b>{{ e.n }}</b></div>
+      <div class="trilho"><div style="width:{{ e.pct }}%"></div></div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <div class="painel">
+    <h3>Em destaque</h3>
+    <div class="d">Processos ativos com avanço</div>
+    {% for p in r.destaque %}
+      <a class="proc" href="{{ url_for('vaga', vid=p.id) }}" style="display:block;text-decoration:none">
+        <b>{{ p.empresa or '—' }}</b>{{ p.titulo }}<div class="e">{{ p.rotulo_etapa }}</div>
+      </a>
+    {% else %}
+      <p class="mono">Ainda sem processos em triagem ou etapas posteriores.</p>
+    {% endfor %}
+  </div>
+</section>
+<p class="nota">{{ r.sem_data }} candidaturas sem data entram em “Todo o período”. O volume mensal usa a data da candidatura.
+{% if r.novas_hoje %} · <a href="{{ url_for('vagas') }}"><b>{{ r.novas_hoje }} novas vagas</b> encontradas hoje pelo radar</a>{% endif %}</p>
+
+<h2>Todas as vagas</h2>
+<div class="filtros">
+  <a class="btn sec" href="{{ url_for('exportar') }}">Exportar planilha (CSV)</a>
+  <a class="btn sec" href="{{ url_for('vagas') }}">Ver novas do radar →</a>
+</div>
+<table class="lista">
+  <tr><th>Empresa</th><th>Vaga</th><th>Modelo</th><th>Candidatura</th><th>Etapa</th><th>Retorno</th><th>Atualizar</th></tr>
+  {% for v in processos %}
+  <tr>
+    <td>{{ v.empresa or '—' }}</td>
+    <td><a class="tit" href="{{ url_for('vaga', vid=v.id) }}">{{ v.titulo }}</a></td>
+    <td>{{ ROTULO_MODELO.get(v.modelo, '—') }}</td>
+    <td class="mono">{{ v.candidatada_em|data }}</td>
+    <td><span class="selo {{ 'lar' if v.etapa in ('em_triagem','testes','entrevista','proposta') }}">{{ ROTULO[v.etapa] }}</span></td>
+    <td>{{ 'Sim' if v.retorno else '—' }}</td>
+    <td>{% include "_etapa_form.html" %}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="7" class="mono">Ainda não há candidaturas. Marca uma vaga como “Aguardando retorno” depois de te candidatares.</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}

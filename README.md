@@ -1,0 +1,108 @@
+# Radar de Vagas (Python)
+
+Um agente pessoal de procura de emprego:
+
+1. **Procura vagas todos os dias** (por exemplo às 08:00) em várias fontes públicas.
+2. **Calcula o match** de cada vaga com o teu perfil (cargo, senioridade, competências, modelo de trabalho e localização) e explica porquê.
+3. **Deteta duplicados e republicações**, e avisa se **já te candidataste** a essa vaga.
+4. **Gera um relatório HTML** (e, se quiseres, envia-o por e-mail).
+5. **Regista as candidaturas** numa "planilha" (SQLite, exportável/importável em CSV para Excel ou Sheets).
+6. **Mostra um dashboard web** com candidaturas, retornos, funil por etapa e processos em destaque.
+
+![Visão geral](exemplos/visao.png)
+![Vagas](exemplos/vagas.png)
+
+## Instalação
+
+```bash
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+python -m radar iniciar          # cria config.yaml — edita o teu perfil
+```
+
+## Experimentar já (dados fictícios)
+
+```bash
+python -m radar -c demo.yaml iniciar
+python -m radar -c demo.yaml demo
+python -m radar -c demo.yaml dashboard      # http://127.0.0.1:8000
+```
+
+## Uso diário
+
+| Comando | O que faz |
+|---|---|
+| `python -m radar executar` | Procura vagas agora, atualiza a base e gera `relatorios/radar-AAAA-MM-DD_HHMM.html` |
+| `python -m radar vagas --min 60` | Lista as vagas novas com match ≥ 60 |
+| `python -m radar etapa 42 aguardando_retorno` | Marca que te candidataste à vaga #42 (a data é hoje; `--data 2026-11-20` para outra) |
+| `python -m radar etapa 42 entrevista` | Avança no processo |
+| `python -m radar etapa 42 encerrada --sem-retorno` | Encerra sem resposta da empresa |
+| `python -m radar adicionar --titulo "Product Designer" --empresa X --url ... --etapa aguardando_retorno` | Regista uma vaga encontrada à mão (LinkedIn, Indeed, indicação) |
+| `python -m radar verificar <url ou empresa cargo>` | "Já me candidatei a isto?" |
+| `python -m radar exportar planilha.csv` / `importar planilha.csv` | Edita as candidaturas no Excel/Sheets e volta a importar |
+| `python -m radar dashboard` | Abre o site de acompanhamento |
+| `python -m radar agendar` | Fica a correr e executa o radar todos os dias à hora do config |
+
+Etapas: `nova`, `descartada`, `a_candidatar`, `aguardando_retorno`, `em_triagem`, `testes`, `entrevista`, `proposta`, `encerrada`.
+
+Tudo isto também se faz no dashboard (mudar etapa, notas, adicionar vaga, verificar, exportar CSV).
+
+### Agendar às 08:00 com o sistema (recomendado)
+
+Linux/macOS (`crontab -e`):
+
+```
+0 8 * * * cd /caminho/radar-vagas && .venv/bin/python -m radar executar >> radar.log 2>&1
+```
+
+Windows: Agendador de Tarefas → ação `C:\caminho\radar-vagas\.venv\Scripts\python.exe -m radar executar`, "Iniciar em" a pasta do projeto.
+
+## Como é calculado o match (0–100)
+
+| Critério | Pontos |
+|---|---|
+| Cargo do título contém um dos `cargos_alvo` (parcial: até 25) | 40 |
+| Competências encontradas no título/descrição/tags (5 ou mais = máximo) | 25 |
+| Modelo de trabalho (remoto/híbrido/presencial) nas tuas preferências | 15 |
+| Senioridade no título | 10 |
+| Localização aceite (ou remoto global) | 10 |
+
+Títulos com termos de `excluir` (ex.: júnior, estágio) são ignorados. Só vão para o relatório as vagas com match ≥ `match_minimo`.
+
+## Fontes
+
+| Fonte | Cobertura |
+|---|---|
+| Remotive, RemoteOK, Himalayas | Remotas internacionais |
+| Arbeitnow | Europa |
+| Gupy | Brasil |
+| RSS/Atom (`pesquisa.rss`) | Qualquer feed: job boards, páginas de carreira, alertas |
+| JSON (`pesquisa.ficheiros_json`) | Vagas vindas de outros scripts ou exports |
+
+**LinkedIn e Indeed:** não têm API pública de pesquisa e os termos de uso proíbem scraping, por isso o radar não os consulta diretamente. Para essas vagas, usa `radar adicionar` (ou o formulário no dashboard) quando te candidatares. Assim o radar continua a detetar republicações e candidaturas repetidas.
+
+Para acrescentar uma fonte, escreve em `radar/fontes.py` uma função que devolva dicionários com
+`fonte, id_externo, titulo, empresa, local, modelo, url, descricao, tags, publicada_em` e regista-a em `FONTES`.
+
+## Como funciona a deteção
+
+* **Mesma vaga em sites diferentes:** a impressão digital (empresa + cargo, sem acentos, sufixos como "Lda"/"Ltda" nem marcas como "(Remoto)") junta-as numa só entrada.
+* **Republicada:** reaparece depois de `dias_republicacao` dias sem ser vista, ou com uma data de publicação mais recente.
+* **Já candidatado:** se uma vaga nova ou republicada corresponde a uma candidatura tua, aparece numa secção própria do relatório.
+
+## Indicadores do dashboard
+
+* **Candidaturas:** vagas em "Aguardando retorno" ou numa etapa posterior, com data de candidatura no mês escolhido.
+* **Com retorno:** a empresa respondeu, seja porque avançou para triagem ou além, seja porque encerrou com resposta.
+* **Avançaram:** chegaram a teste, entrevista ou proposta.
+* **Em andamento:** estão agora em triagem, testes, entrevista ou proposta.
+
+## E-mail diário
+
+Em `config.yaml` define `relatorio.email.ativo: true`, preenche o servidor SMTP e define a senha na variável de ambiente indicada (`RADAR_SMTP_SENHA` por omissão). No Gmail, usa uma *app password*.
+
+## Testes
+
+```bash
+pip install pytest && python -m pytest -q
+```

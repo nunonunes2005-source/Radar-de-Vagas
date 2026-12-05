@@ -1,0 +1,149 @@
+"""Execução diária do radar: recolher → pontuar → registar → relatório."""
+from __future__ import annotations
+
+import json
+import logging
+import smtplib
+from datetime import date, datetime, timedelta
+from email.message import EmailMessage
+from html import escape
+from pathlib import Path
+
+from . import db, fontes, match
+from .match import ROTULO_MODELO
+
+log = logging.getLogger("radar")
+
+
+def executar(cfg: dict, enviar_email: bool = True) -> dict:
+    perfil, pesquisa = cfg["perfil"], cfg["pesquisa"]
+    con = db.ligar(cfg["dados"]["base_dados"])
+    inicio = db.agora()
+    exec_id = con.execute("INSERT INTO execucoes (inicio) VALUES (?)", (inicio,)).lastrowid
+    con.commit()
+
+    vagas, erros = fontes.recolher(cfg)
+    limite = (date.today() - timedelta(days=pesquisa["dias_maximos"])).isoformat()
+
+    resultado = {"novas": [], "republicadas": [], "ja_candidatado": [],
+                 "excluidas": 0, "antigas": 0, "recolhidas": len(vagas), "erros": erros}
+    vistos: set[tuple[str, str]] = set()
+    for v in vagas:
+        chave = (v["fonte"], v["id_externo"])
+        if chave in vistos:
+            continue
+        vistos.add(chave)
+        if v.get("publicada_em") and v["publicada_em"] < limite:
+            resultado["antigas"] += 1
+            continue
+        if match.excluida(v, perfil):
+            resultado["excluidas"] += 1
+            continue
+        pontos, motivos = match.calcular(v, perfil)
+        modelo = match.detetar_modelo(v)
+        vid, estado = db.registar_vaga(con, v, pontos, motivos, modelo,
+                                       pesquisa["dias_republicacao"])
+        linha = con.execute("SELECT * FROM vagas WHERE id=?", (vid,)).fetchone()
+        if estado in ("nova", "republicada") and linha["candidatada_em"]:
+            resultado["ja_candidatado"].append(dict(linha))
+        elif estado == "nova" and pontos >= perfil["match_minimo"]:
+            resultado["novas"].append(dict(linha))
+        elif estado == "republicada" and pontos >= perfil["match_minimo"]:
+            resultado["republicadas"].append(dict(linha))
+    con.commit()
+
+    for k in ("novas", "republicadas"):
+        resultado[k].sort(key=lambda l: -l["match"])
+
+    caminho = escrever_relatorio(cfg, resultado)
+    con.execute("""UPDATE execucoes SET fim=?, recolhidas=?, novas=?, republicadas=?, erros=?,
+                   relatorio=? WHERE id=?""",
+                (db.agora(), len(vagas), len(resultado["novas"]), len(resultado["republicadas"]),
+                 json.dumps(erros, ensure_ascii=False), str(caminho), exec_id))
+    con.commit()
+    con.close()
+    resultado["relatorio"] = str(caminho)
+
+    if enviar_email and cfg["relatorio"]["email"].get("ativo"):
+        try:
+            enviar(cfg, caminho, resultado)
+        except Exception as exc:  # noqa: BLE001
+            log.warning("Falha ao enviar e-mail: %s", exc)
+    return resultado
+
+
+# --------------------------------------------------------------------------- #
+def _linhas_html(vagas: list[dict], maximo: int) -> str:
+    if not vagas:
+        return '<p class="vazio">Nada por aqui hoje.</p>'
+    out = ["<table><tr><th>Match</th><th>Vaga</th><th>Empresa</th><th>Modelo</th>"
+           "<th>Local</th><th>Fonte</th><th>Porquê</th></tr>"]
+    for v in vagas[:maximo]:
+        motivos = ", ".join(json.loads(v["motivos"]))
+        out.append(
+            f'<tr><td class="m">{v["match"]}%</td>'
+            f'<td><a href="{escape(v["url"])}">{escape(v["titulo"])}</a>'
+            f'<div class="id">#{v["id"]}</div></td>'
+            f'<td>{escape(v["empresa"])}</td><td>{ROTULO_MODELO.get(v["modelo"], "—")}</td>'
+            f'<td>{escape(v["local"] or "—")}</td><td>{escape(v["fonte"])}</td>'
+            f'<td class="mot">{escape(motivos)}</td></tr>')
+    out.append("</table>")
+    if len(vagas) > maximo:
+        out.append(f'<p class="vazio">+ {len(vagas) - maximo} vagas no dashboard.</p>')
+    return "\n".join(out)
+
+
+def gerar_html(cfg: dict, r: dict) -> str:
+    maximo = cfg["relatorio"]["maximo_vagas"]
+    hoje = datetime.now().strftime("%d/%m/%Y %H:%M")
+    ja = "".join(f'<li><b>{escape(v["titulo"])}</b> — {escape(v["empresa"])} '
+                 f'(candidatura em {v["candidatada_em"]}, etapa: {escape(v["etapa"])})</li>'
+                 for v in r["ja_candidatado"]) or "<li>Nenhuma.</li>"
+    erros = "".join(f"<li>{escape(k)}: {escape(v)}</li>" for k, v in r["erros"].items())
+    return f"""<!DOCTYPE html><html lang="pt"><head><meta charset="utf-8">
+<title>Radar de Vagas — {hoje}</title><style>
+body{{font-family:Inter,Helvetica,Arial,sans-serif;max-width:1100px;margin:32px auto;padding:0 16px;color:#111}}
+h1{{font-size:34px;letter-spacing:-1px;margin:0}} h1 span{{border-bottom:6px solid #ff6b00}}
+h2{{margin-top:36px;border-top:2px solid #111;padding-top:12px}}
+.kpis{{display:flex;gap:12px;margin:20px 0}} .kpis div{{border:1px solid #111;padding:12px 16px;flex:1}}
+.kpis b{{display:block;font-size:30px}} .kpis div:first-child{{background:#ff6b00}}
+table{{border-collapse:collapse;width:100%;font-size:14px}}
+th,td{{text-align:left;padding:8px;border-bottom:1px solid #ddd;vertical-align:top}}
+th{{font-size:12px;text-transform:uppercase;color:#555}} .m{{font-weight:700;color:#ff6b00}}
+.mot,.id{{color:#666;font-size:12px}} .vazio{{color:#666}} a{{color:#111}}
+</style></head><body>
+<h1>Radar de <span>Vagas</span></h1><p>Relatório de {hoje}</p>
+<div class="kpis"><div>Novas com match<b>{len(r['novas'])}</b></div>
+<div>Republicadas<b>{len(r['republicadas'])}</b></div>
+<div>Já candidatado<b>{len(r['ja_candidatado'])}</b></div>
+<div>Analisadas<b>{r['recolhidas']}</b></div></div>
+<h2>Novas oportunidades</h2>{_linhas_html(r['novas'], maximo)}
+<h2>Republicadas</h2>{_linhas_html(r['republicadas'], maximo)}
+<h2>Vagas a que já te candidataste e reapareceram</h2><ul>{ja}</ul>
+{"<h2>Fontes com erro</h2><ul>" + erros + "</ul>" if erros else ""}
+<p class="vazio">{r['excluidas']} excluídas pelas regras · {r['antigas']} demasiado antigas.</p>
+</body></html>"""
+
+
+def escrever_relatorio(cfg: dict, r: dict) -> Path:
+    pasta = Path(cfg["relatorio"]["pasta"])
+    pasta.mkdir(parents=True, exist_ok=True)
+    caminho = pasta / f"radar-{datetime.now():%Y-%m-%d_%H%M}.html"
+    caminho.write_text(gerar_html(cfg, r), encoding="utf-8")
+    return caminho
+
+
+def enviar(cfg: dict, caminho: Path, r: dict) -> None:
+    import os
+    e = cfg["relatorio"]["email"]
+    msg = EmailMessage()
+    msg["Subject"] = (f"Radar de Vagas: {len(r['novas'])} novas, "
+                      f"{len(r['republicadas'])} republicadas")
+    msg["From"] = e["de"]
+    msg["To"] = e["para"]
+    msg.set_content("Abre a versão HTML deste e-mail para ver o relatório.")
+    msg.add_alternative(caminho.read_text(encoding="utf-8"), subtype="html")
+    with smtplib.SMTP(e["smtp_host"], int(e.get("smtp_porta", 587))) as s:
+        s.starttls()
+        s.login(e["utilizador"], os.environ[e.get("senha_env", "RADAR_SMTP_SENHA")])
+        s.send_message(msg)

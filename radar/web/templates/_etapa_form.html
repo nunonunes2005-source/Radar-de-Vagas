@@ -1,0 +1,12 @@
+{# Formulário compacto para mudar a etapa de uma vaga. Requer `v` e `hoje`. #}
+<form class="mini" method="post" action="{{ url_for('mudar_etapa', vid=v.id) }}">
+  <input type="hidden" name="voltar" value="{{ request.full_path }}">
+  <select name="etapa" aria-label="Etapa">
+    {% for cod, rot in ROTULO.items() %}
+      <option value="{{ cod }}" {{ 'selected' if v.etapa == cod }}>{{ rot }}</option>
+    {% endfor %}
+    <option value="encerrada_sem_retorno">Encerrada (sem resposta)</option>
+  </select>
+  <input type="date" name="data" value="{{ hoje }}" aria-label="Data">
+  <button class="btn" type="submit">OK</button>
+</form>
