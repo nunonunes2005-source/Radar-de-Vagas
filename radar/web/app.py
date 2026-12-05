@@ -4,10 +4,10 @@ from __future__ import annotations
 import json
 from datetime import date
 
-from flask import (Flask, Response, abort, flash, g, redirect, render_template,
+from flask import (Flask, Response, abort, flash, g, jsonify, redirect, render_template,
                    request, url_for)
 
-from .. import db, estatisticas, etapas as E, planilha
+from .. import db, estatisticas, etapas as E, ia, planilha
 from ..match import ROTULO_MODELO
 
 ORDENACAO = {
@@ -111,6 +111,34 @@ def criar_app(cfg: dict) -> Flask:
         except (ValueError, KeyError) as exc:
             flash(str(exc), "erro")
         return redirect(request.form.get("voltar") or url_for("vaga", vid=vid))
+
+    @app.post("/api/vaga/<int:vid>/candidatar")
+    def candidatar(vid):
+        """Chamado pelo botão "Candidatar-me": o anúncio abre noutro separador e
+        a vaga fica registada como candidatura de hoje."""
+        try:
+            novo = db.candidatar(con(), vid)
+        except KeyError:
+            abort(404)
+        con().commit()
+        etapa = con().execute("SELECT etapa FROM vagas WHERE id=?", (vid,)).fetchone()[0]
+        return jsonify({"novo": novo, "etapa": etapa, "rotulo": E.ROTULO[etapa]})
+
+    @app.post("/vaga/<int:vid>/carta")
+    def carta(vid):
+        v = con().execute("SELECT * FROM vagas WHERE id=?", (vid,)).fetchone()
+        if v is None:
+            abort(404)
+        try:
+            texto = ia.para_cartas(cfg).gerar_carta(dict(v))
+        except RuntimeError as exc:
+            flash(f"Não foi possível gerar a carta: {exc}", "erro")
+            return redirect(url_for("vaga", vid=vid))
+        con().execute("UPDATE vagas SET carta=?, atualizada_em=? WHERE id=?",
+                      (texto, db.agora(), vid))
+        con().commit()
+        flash("Carta de apresentação gerada. Revê-a antes de enviar.")
+        return redirect(url_for("vaga", vid=vid) + "#carta")
 
     @app.post("/vaga/<int:vid>/notas")
     def notas(vid):

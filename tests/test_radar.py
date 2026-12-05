@@ -201,3 +201,37 @@ def test_fontes_portugal_com_respostas_simuladas(monkeypatch):
     v = list(fontes.eures(["qa"]))[0]
     assert v["empresa"] == "retarus GmbH" and v["local"] == "Portugal"
     assert v["url"].endswith("/jv-details/X1?lang=pt") and v["descricao"] == "Testes & automação"
+
+
+def test_botao_candidatar_regista_candidatura(cfg):
+    from radar.web.app import criar_app
+    con = db.ligar(cfg["dados"]["base_dados"])
+    vid, _ = db.adicionar_manual(con, "QA Engineer", "Cais Software", "https://x.invalid/1")
+    con.commit()
+    cli = criar_app(cfg).test_client()
+    assert "Candidatar-me" in cli.get("/vagas?etapa=nova&min=0").get_data(as_text=True)
+    r = cli.post(f"/api/vaga/{vid}/candidatar").get_json()
+    assert r == {"novo": True, "etapa": "aguardando_retorno", "rotulo": "Aguardando retorno"}
+    v = con.execute("SELECT * FROM vagas WHERE id=?", (vid,)).fetchone()
+    assert v["candidatada_em"] == date.today().isoformat()
+    assert cli.post(f"/api/vaga/{vid}/candidatar").get_json()["novo"] is False
+    assert cli.post("/api/vaga/9999/candidatar").status_code == 404
+
+
+def test_carta_de_apresentacao(cfg, monkeypatch):
+    from radar import ia
+    from radar.web.app import criar_app
+    con = db.ligar(cfg["dados"]["base_dados"])
+    vid, _ = db.adicionar_manual(con, "Database Analyst", "Farol Cloud", "https://x.invalid/2")
+    con.commit()
+    cli = criar_app(cfg).test_client()
+    # IA desligada: mostra o motivo em vez de falhar
+    pagina = cli.post(f"/vaga/{vid}/carta", follow_redirects=True).get_data(as_text=True)
+    assert "a IA está desligada" in pagina
+
+    class Falso:
+        def gerar_carta(self, vaga):
+            return f"Caro/a responsável,\nCandidato-me a {vaga['titulo']}."
+    monkeypatch.setattr(ia, "para_cartas", lambda _cfg: Falso())
+    pagina = cli.post(f"/vaga/{vid}/carta", follow_redirects=True).get_data(as_text=True)
+    assert "Candidato-me a Database Analyst" in pagina and "texto-carta" in pagina

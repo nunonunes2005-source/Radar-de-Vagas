@@ -36,6 +36,24 @@ Escreve em português. "resumo": uma ou duas frases. "pontos_fortes" e "lacunas"
 até 3 itens curtos cada, concretos e ligados ao anúncio."""
 
 
+SISTEMA_CARTA = """Escreves cartas de apresentação para candidaturas a emprego, em nome do candidato
+cujo CV recebes. Regras:
+- Escreve na língua do anúncio (português de Portugal se o anúncio estiver em português).
+- 180 a 260 palavras, 3 ou 4 parágrafos, tom profissional e direto, sem frases feitas.
+- Liga 2 ou 3 requisitos concretos do anúncio a experiência real do CV, com exemplos.
+- Nunca inventes experiência, empresas, certificações ou números que não estejam no CV.
+  Se o anúncio pede algo que o CV não mostra, não o afirmes; podes referir vontade de aprender.
+- Começa pela saudação (ex.: "Caro/a responsável de recrutamento,") e termina com a
+  despedida e o nome do candidato tal como aparece no CV.
+- Devolve só o texto da carta, sem títulos nem comentários."""
+
+
+def _anuncio(vaga: dict) -> str:
+    return (f"Cargo: {vaga['titulo']}\nEmpresa: {vaga.get('empresa') or '—'}\n"
+            f"Local: {vaga.get('local') or '—'}\nModelo: {vaga.get('modelo') or '—'}\n\n"
+            f"{vaga.get('descricao') or '(sem descrição)'}")
+
+
 class AvaliadorIA:
     def __init__(self, cfg_ia: dict, base: Path):
         import anthropic  # só é necessário quando a IA está ativa
@@ -58,9 +76,7 @@ class AvaliadorIA:
         ]
 
     def avaliar(self, vaga: dict) -> dict | None:
-        anuncio = (f"Cargo: {vaga['titulo']}\nEmpresa: {vaga.get('empresa') or '—'}\n"
-                   f"Local: {vaga.get('local') or '—'}\nModelo: {vaga.get('modelo') or '—'}\n\n"
-                   f"{vaga.get('descricao') or '(sem descrição)'}")
+        anuncio = _anuncio(vaga)
         try:
             resp = self.cliente.beta.messages.create(
                 model=self.modelo,
@@ -101,6 +117,50 @@ class AvaliadorIA:
             return None
         dados["match"] = max(0, min(100, int(dados["match"])))
         return dados
+
+
+    def gerar_carta(self, vaga: dict) -> str:
+        """Carta de apresentação à medida da vaga. Lança RuntimeError com o motivo se falhar."""
+        try:
+            resp = self.cliente.beta.messages.create(
+                model=self.modelo,
+                max_tokens=16000,
+                betas=["server-side-fallback-2026-07-01"],
+                fallbacks="default",
+                system=[{"type": "text", "text": SISTEMA_CARTA},
+                        {"type": "text", "text": f"<cv>\n{self.cv}\n</cv>",
+                         "cache_control": {"type": "ephemeral"}}],
+                output_config={"effort": self.esforco},
+                messages=[{"role": "user",
+                           "content": f"<anuncio>\n{_anuncio(vaga)}\n</anuncio>"}],
+            )
+        except self.anthropic.AuthenticationError as exc:
+            raise RuntimeError("credenciais da API do Claude inválidas") from exc
+        except self.anthropic.RateLimitError as exc:
+            raise RuntimeError("limite de pedidos atingido; tenta daqui a pouco") from exc
+        except self.anthropic.APIStatusError as exc:
+            raise RuntimeError(f"erro da API ({exc.status_code})") from exc
+        except self.anthropic.APIConnectionError as exc:
+            raise RuntimeError("sem ligação à API do Claude") from exc
+        if resp.stop_reason == "refusal":
+            raise RuntimeError("o pedido foi recusado")
+        texto = "\n".join(b.text for b in resp.content if b.type == "text").strip()
+        if not texto:
+            raise RuntimeError("resposta vazia")
+        return texto
+
+
+def para_cartas(cfg: dict) -> AvaliadorIA:
+    """Avaliador para o dashboard; lança RuntimeError com instruções se não der."""
+    ia = cfg.get("ia") or {}
+    if not ia.get("ativo"):
+        raise RuntimeError("a IA está desligada: põe ia.ativo: true no config.yaml e cria o cv.md")
+    try:
+        return AvaliadorIA(ia, Path(cfg["_caminho"]).resolve().parent)
+    except ModuleNotFoundError as exc:
+        raise RuntimeError("falta instalar o pacote anthropic (pip install anthropic)") from exc
+    except FileNotFoundError as exc:
+        raise RuntimeError(str(exc)) from exc
 
 
 def criar(cfg: dict) -> AvaliadorIA | None:

@@ -1,4 +1,8 @@
 {# Formulário compacto para mudar a etapa de uma vaga. Requer `v` e `hoje`. #}
+{% if v.etapa in ('nova', 'a_candidatar') %}
+<button type="button" class="btn lar candidatar" data-id="{{ v.id }}" data-url="{{ v.url }}"
+        onclick="candidatar(this)" title="Abre o anúncio e regista a candidatura de hoje">Candidatar-me ↗</button>
+{% endif %}
 <form class="mini" method="post" action="{{ url_for('mudar_etapa', vid=v.id) }}">
   <input type="hidden" name="voltar" value="{{ request.full_path }}">
   <select name="etapa" aria-label="Etapa">

@@ -13,9 +13,12 @@
 
 <div class="grelha2">
   <div class="cartao">
-    <p>{% if v.url %}<a class="btn" href="{{ v.url }}" target="_blank" rel="noopener">Abrir anúncio ↗</a>{% endif %}
+    <div class="acoes">{% if v.url %}<a class="btn sec" href="{{ v.url }}" target="_blank" rel="noopener">Abrir anúncio ↗</a>{% endif %}
+       <form method="post" action="{{ url_for('carta', vid=v.id) }}" style="display:inline">
+         <button class="btn sec" type="submit" onclick="this.textContent='A escrever…'">{{ 'Nova carta' if v.carta else 'Carta de apresentação' }} ✦</button>
+       </form>
        <span class="selo {{ 'lar' if v.etapa in ('em_triagem','testes','entrevista','proposta') }}">{{ ROTULO[v.etapa] }}</span>
-       {% if v.republicada_em %}<span class="selo">Republicada em {{ v.republicada_em|data }}</span>{% endif %}</p>
+       {% if v.republicada_em %}<span class="selo">Republicada em {{ v.republicada_em|data }}</span>{% endif %}</div>
     {% if v.ia_resumo %}
       {% set det = json.loads(v.ia_detalhes or '{}') %}
       <div class="cartao ia-cartao">
@@ -25,6 +28,14 @@
           <div><b>Pontos fortes</b><ul>{% for p in det.get('pontos_fortes', []) %}<li>{{ p }}</li>{% endfor %}</ul></div>
           <div><b>Lacunas</b><ul>{% for p in det.get('lacunas', []) %}<li>{{ p }}</li>{% endfor %}</ul></div>
         </div>
+      </div>
+    {% endif %}
+    {% if v.carta %}
+      <div class="cartao ia-cartao" id="carta">
+        <label class="campo">Carta de apresentação (revê antes de enviar)</label>
+        <textarea id="texto-carta" rows="14" style="width:100%">{{ v.carta }}</textarea>
+        <button class="btn" type="button" onclick="copiarCarta()" style="margin-top:6px">Copiar</button>
+        <span id="copiada" class="mono"></span>
       </div>
     {% endif %}
     <div class="descricao">{{ v.descricao or 'Sem descrição.' }}</div>
