@@ -143,6 +143,11 @@ def _md(texto: str) -> str:
     return (texto or "—").replace("|", "\\|").replace("\n", " ").strip()
 
 
+def _curto(texto: str | None, maximo: int = 60) -> str:
+    texto = texto or ""
+    return texto if len(texto) <= maximo else texto[:maximo].rsplit(",", 1)[0] + "…"
+
+
 def gerar_markdown(cfg: dict, r: dict, limite_chars: int = 60000) -> str:
     """Relatório em Markdown (usado nas issues do GitHub)."""
     maximo = cfg["relatorio"]["maximo_vagas"]
@@ -160,7 +165,7 @@ def gerar_markdown(cfg: dict, r: dict, limite_chars: int = 60000) -> str:
             porque = v.get("ia_resumo") or ", ".join(json.loads(v["motivos"]))
             url = v["url"].replace(")", "%29").replace(" ", "%20")
             linhas.append(f"| {v['match']}% | [{_md(v['titulo'])}]({url}) | {_md(v['empresa'])} | "
-                          f"{ROTULO_MODELO.get(v['modelo'], '—')} | {_md(v['local'])} | {_md(porque)} |")
+                          f"{ROTULO_MODELO.get(v['modelo'], '—')} | {_md(_curto(v['local']))} | {_md(porque)} |")
         if len(vagas) > maximo:
             linhas.append(f"\n_+ {len(vagas) - maximo} vagas no dashboard._")
         linhas.append("")
