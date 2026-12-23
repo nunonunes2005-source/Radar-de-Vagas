@@ -41,6 +41,7 @@ python -m radar -c demo.yaml dashboard      # http://127.0.0.1:8000
 | `python -m radar verificar <url ou empresa cargo>` | "Já me candidatei a isto?" |
 | `python -m radar candidaturas [--filtro follow_up]` | Relatório das candidaturas enviadas: dias de espera, respostas, follow-ups |
 | `python -m radar exportar planilha.csv` / `importar planilha.csv` | Edita as candidaturas no Excel/Sheets e volta a importar |
+| `python -m radar candidaturas-linkedin [--simular]` | Lê os e-mails do LinkedIn "a sua candidatura foi enviada" e as recusas, e atualiza as candidaturas (também corre em cada `executar`) |
 | `python -m radar linkedin` | Mostra as vagas dos alertas do LinkedIn no teu e-mail (teste, não grava) |
 | `python -m radar dashboard` | Abre o site de acompanhamento |
 | `python -m radar agendar` | Fica a correr e executa o radar todos os dias à hora do config |

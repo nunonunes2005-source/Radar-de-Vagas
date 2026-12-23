@@ -49,6 +49,10 @@ pesquisa:
     dias: 7                   # lê os e-mails dos últimos N dias
     pais: Portugal            # acrescentado ao local ("Lisboa (Híbrido)" → "Lisboa, Portugal")
     pasta_eml: ""             # alternativa sem senha: pasta com ficheiros .eml guardados à mão
+    # E-mails "a sua candidatura foi enviada" e recusas: atualizam as candidaturas
+    candidaturas: true
+    pasta_candidaturas: INBOX # onde chegam esses e-mails (procura "candidatura"/"application" no assunto)
+    dias_candidaturas: 30
   # Feeds RSS/Atom extra (ex.: alertas de job boards, Google Alerts, feeds de empresas)
   rss: []
   # Ficheiros JSON com vagas (formato em exemplos/vagas_exemplo.json)

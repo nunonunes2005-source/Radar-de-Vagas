@@ -362,3 +362,93 @@ def test_voltar_a_nova_anula_candidatura(cfg):
     v = con.execute("SELECT * FROM vagas WHERE id=?", (vid,)).fetchone()
     assert (v["etapa"], v["candidatada_em"], v["retorno"]) == ("nova", None, 0)
     assert db.candidatar(con, vid)  # pode voltar a candidatar-se mais tarde
+
+
+# --------------------------------------------------------------------------- #
+# Candidaturas e recusas a partir dos e-mails do LinkedIn
+_URL_LI = "https://www.linkedin.com/comm/jobs/view/{}/?trackingId=x&lipi=urn%3Ali%3Apage%3A{}"
+
+CAND_ENVIADA = f"""________________________________
+De: LinkedIn <jobs-noreply@linkedin.com>
+Assunto: Ana, sua candidatura foi enviada à Empresa Beta
+Sua candidatura foi enviada à Empresa Beta
+[LinkedIn] <https://www.linkedin.com/comm/feed/>
+Sua candidatura foi enviada à Empresa Beta
+[Empresa Beta] <{_URL_LI.format(555, "email_application_confirmation_01")}>  <{_URL_LI.format(555, "x")}>
+Data Engineer <{_URL_LI.format(555, "email_application_confirmation_01")}>
+Empresa Beta · Portugal (Remoto)
+Candidatou-se em 22 de dezembro de 2026
+Veja vagas semelhantes que podem ser do seu interesse
+[Outra] <{_URL_LI.format(666, "x")}>
+Data Analyst <{_URL_LI.format(666, "x")}>
+Outra · Lisboa (Remoto)
+"""
+
+CAND_RECUSA = f"""________________________________
+De: LinkedIn <jobs-noreply@linkedin.com>
+Assunto: Sua candidatura a Data Engineer na Empresa Beta
+Sua atualização da Empresa Beta
+[Empresa Beta] <{_URL_LI.format(555, "email_jobs_application_rejected_01")}>
+Data Engineer <{_URL_LI.format(555, "email_jobs_application_rejected_01")}>
+Empresa Beta · Portugal
+Candidatou-se em 22 de dez.
+Agradecemos seu interesse na vaga de Data Engineer da Empresa Beta em: Portugal. Infelizmente, não daremos prosseguimento à sua candidatura.
+As melhores vagas para suas competências
+Senior BI Analyst <{_URL_LI.format(777, "x")}>
+ARRISE · Portugal
+"""
+
+
+def _eml_data(corpo, data):
+    from email.message import EmailMessage
+    m = EmailMessage()
+    m["From"] = "eu@example.com"
+    m["Subject"] = "FW: candidatura"
+    m["Date"] = data
+    m.set_content(corpo)
+    return m.as_bytes()
+
+
+def test_linkedin_candidatura_enviada_e_recusa():
+    from radar.linkedin_candidaturas import candidatura_da_mensagem
+    e = candidatura_da_mensagem(_eml_data(CAND_ENVIADA, "Tue, 22 Dec 2026 09:24:07 +0000"))
+    assert (e["tipo"], e["id_externo"], e["titulo"], e["empresa"], e["local"], e["modelo"]) == \
+        ("enviada", "555", "Data Engineer", "Empresa Beta", "Portugal", "remoto")
+    assert e["candidatada_em"] == "2026-12-22"
+    r = candidatura_da_mensagem(_eml_data(CAND_RECUSA, "Sat, 02 Jan 2027 17:34:34 +0000"))
+    assert (r["tipo"], r["id_externo"], r["recebido_em"]) == ("recusada", "555", "2027-01-02")
+    assert r["candidatada_em"] == "2026-12-22"  # "22 de dez." sem ano: o ano anterior
+    assert candidatura_da_mensagem(_eml(ALERTA_TEXTO)) is None  # alerta de vagas
+
+
+def test_linkedin_candidaturas_atualizam_etapas(cfg, tmp_path):
+    from radar import linkedin_candidaturas as LC
+    (tmp_path / "1.eml").write_bytes(_eml_data(CAND_ENVIADA, "Tue, 22 Dec 2026 09:24:07 +0000"))
+    cfg["pesquisa"]["linkedin_email"] = {"ativo": True, "pasta_eml": str(tmp_path)}
+    con = db.ligar(cfg["dados"]["base_dados"])
+    r = LC.sincronizar(cfg, con)
+    [v] = con.execute("SELECT * FROM vagas").fetchall()  # criada a partir do e-mail
+    assert len(r["enviadas"]) == 1 and v["fonte"] == "linkedin"
+    assert (v["etapa"], v["candidatada_em"]) == ("aguardando_retorno", "2026-12-22")
+    assert LC.sincronizar(cfg, con) == {"enviadas": [], "encerradas": []}  # sem duplicar
+    (tmp_path / "2.eml").write_bytes(_eml_data(CAND_RECUSA, "Wed, 23 Dec 2026 17:34:34 +0000"))
+    r = LC.sincronizar(cfg, con)
+    v = con.execute("SELECT * FROM vagas").fetchone()
+    assert r["encerradas"] == [v["id"]]
+    assert (v["etapa"], v["retorno"], v["candidatada_em"]) == ("encerrada", 1, "2026-12-22")
+    assert con.execute("SELECT data FROM historico WHERE etapa='encerrada'").fetchone()[0] == \
+        "2026-12-23"
+
+
+def test_linkedin_recusa_de_vaga_ja_no_radar(cfg):
+    from radar import linkedin_candidaturas as LC
+    con = db.ligar(cfg["dados"]["base_dados"])
+    v = {"fonte": "linkedin", "id_externo": "555", "titulo": "Data Engineer",
+         "empresa": "Empresa Beta", "url": "https://www.linkedin.com/jobs/view/555/"}
+    vid, _ = db.registar_vaga(con, v, 50, [], "remoto")
+    cand = LC.candidatura_da_mensagem(_eml_data(CAND_RECUSA, "Wed, 23 Dec 2026 17:34:34 +0000"))
+    r = LC.aplicar(con, [cand], cfg)
+    linha = con.execute("SELECT * FROM vagas WHERE id=?", (vid,)).fetchone()
+    assert r == {"enviadas": [vid], "encerradas": [vid]}
+    assert (linha["etapa"], linha["candidatada_em"]) == ("encerrada", "2026-12-22")
+    assert con.execute("SELECT COUNT(*) FROM vagas").fetchone()[0] == 1

@@ -64,6 +64,18 @@ def executar(cfg: dict, enviar_email: bool = True) -> dict:
             resultado["republicadas"].append(dict(linha))
     con.commit()
 
+    # Candidaturas enviadas e recusas que chegaram por e-mail do LinkedIn
+    li = pesquisa.get("linkedin_email") or {}
+    resultado["candidaturas_linkedin"] = {"enviadas": [], "encerradas": []}
+    if li.get("ativo") and li.get("candidaturas", True):
+        from . import linkedin_candidaturas
+        try:
+            resultado["candidaturas_linkedin"] = linkedin_candidaturas.sincronizar(cfg, con)
+        except Exception as exc:  # noqa: BLE001 - o radar continua sem isto
+            con.rollback()
+            erros["linkedin_candidaturas"] = str(exc)
+            log.warning("Candidaturas do LinkedIn: %s", exc)
+
     for k in ("novas", "republicadas"):
         resultado[k].sort(key=lambda l: -l["match"])
 
