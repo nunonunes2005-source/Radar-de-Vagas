@@ -55,6 +55,10 @@ def cmd_executar(args, cfg):
               f"{ROTULO_MODELO[v['modelo']]}")
     for v in r["ja_candidatado"]:
         print(f"  ⚠ já te candidataste: #{v['id']} {v['titulo']} — {v['empresa']}")
+    li = r.get("candidaturas_linkedin") or {}
+    if li.get("enviadas") or li.get("encerradas"):
+        print(f"LinkedIn: {len(li['enviadas'])} candidaturas registadas · "
+              f"{len(li['encerradas'])} encerradas (recusa)")
     if r["erros"]:
         print("Fontes com erro: " + ", ".join(r["erros"]))
     print(f"Relatório: {r['relatorio']}")
@@ -157,6 +161,34 @@ def cmd_linkedin(args, cfg):
              "  (Para entrarem no radar, põe pesquisa.linkedin_email.ativo: true)"))
 
 
+def cmd_candidaturas_linkedin(args, cfg):
+    """Regista as candidaturas e recusas dos e-mails do LinkedIn."""
+    from . import linkedin_candidaturas as LC
+    c = dict(cfg["pesquisa"].get("linkedin_email") or {})
+    if args.dias:
+        c["dias_candidaturas"] = args.dias
+    try:
+        if args.eml:
+            cands = [x for f in args.eml if (x := LC.candidatura_da_mensagem(open(f, "rb").read()))]
+        else:
+            cands = LC.ler(c)
+    except Exception as exc:  # noqa: BLE001 - mensagem clara para o utilizador
+        print(f"Não consegui ler o e-mail: {exc}", file=sys.stderr)
+        sys.exit(1)
+    for x in cands:
+        tipo = "recusa  " if x["tipo"] == "recusada" else "enviada "
+        print(f"{tipo} {x['candidatada_em'] or '—':10}  {x['titulo']} — {x['empresa'] or '?'}"
+              f"  (e-mail de {x['recebido_em'] or '—'})")
+    if args.simular:
+        print(f"{len(cands)} e-mails de candidatura encontrados (simulação: nada foi gravado).")
+        return
+    con = _con(cfg)
+    r = LC.aplicar(con, cands, cfg)
+    con.commit()
+    print(f"{len(cands)} e-mails · {len(r['enviadas'])} candidaturas registadas · "
+          f"{len(r['encerradas'])} encerradas")
+
+
 def cmd_dashboard(args, cfg):
     from .web.app import criar_app
     criar_app(cfg).run(host=args.host, port=args.porta, debug=args.debug)
@@ -252,6 +284,13 @@ def main(argv=None):
     s.add_argument("--dias", type=int, help="e-mails dos últimos N dias")
     s.add_argument("--eml", nargs="+", help="lê estes ficheiros .eml em vez do e-mail")
     s.set_defaults(f=cmd_linkedin)
+
+    s = sub.add_parser("candidaturas-linkedin",
+                       help="regista candidaturas e recusas a partir dos e-mails do LinkedIn")
+    s.add_argument("--dias", type=int, help="e-mails dos últimos N dias (por defeito 30)")
+    s.add_argument("--eml", nargs="+", help="lê estes ficheiros .eml em vez do e-mail")
+    s.add_argument("--simular", action="store_true", help="só mostra, não grava")
+    s.set_defaults(f=cmd_candidaturas_linkedin)
 
     s = sub.add_parser("dashboard", help="abre o site de acompanhamento")
     s.add_argument("--porta", type=int, default=8000)
