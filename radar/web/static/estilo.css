@@ -155,8 +155,8 @@ table.lista { width: 100%; border-collapse: collapse; }
 .selo.lar { background: var(--laranja-suave); color: var(--laranja-texto); border-color: transparent; }
 
 /* Match em pílula colorida */
-.match { display: inline-grid; place-items: center; min-width: 52px; padding: 5px 10px; border-radius: var(--r-p);
-         font-family: var(--mono); font-weight: 700; font-size: 12px; background: var(--cartao-2); color: var(--suave); }
+.match { display: inline-grid; place-items: center; min-width: 72px; padding: 6px 12px; border-radius: var(--r-p);
+         font-family: var(--mono); font-weight: 700; font-size: 20px; background: var(--cartao-2); color: var(--suave); }
 .match.alto { background: linear-gradient(135deg, var(--laranja), var(--laranja-2)); color: #fff;
               box-shadow: 0 3px 10px rgba(255, 107, 0, .25); }
 
